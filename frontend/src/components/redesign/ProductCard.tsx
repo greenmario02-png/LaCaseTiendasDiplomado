@@ -31,7 +31,12 @@ export function ProductCard({ product, onAddToCart, onClick }: ProductCardProps)
   const body = (
     <>
       {product.image ? (
-        <CardMedia component="img" height="140" image={product.image} alt={product.name} />
+        <CardMedia
+          component="img"
+          image={product.image}
+          alt={product.name}
+          sx={{ height: 140, width: '100%', objectFit: 'cover' }}
+        />
       ) : (
         <Box sx={{ height: 140, bgcolor: tokens.surfaceContainerLowest, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Inventory2OutlinedIcon sx={{ fontSize: 40, color: 'text.disabled' }} aria-hidden />
