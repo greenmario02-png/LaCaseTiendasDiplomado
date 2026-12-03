@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { Star } from 'lucide-react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +95,6 @@ export default function ProductsPage() {
   const { symbol: moneyFormat } = useCurrencyLabel();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [filters, setFilters] = useState<Filters>({});
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [deliveryTypes, setDeliveryTypes] = useState<DeliveryType[]>([]);
@@ -126,8 +125,13 @@ export default function ProductsPage() {
     if (bo) setDepartments(bo.divisions.map((d) => d.name));
   }, []);
 
-  // Sincronizar filtros desde URL
-  useEffect(() => {
+  // Filtros derivados directamente de la URL (no estado propio): si viviera en un useState
+  // sincronizado por efecto, el primer render siempre vería filtros vacíos (useState no lee
+  // searchParams), y el efecto que arma la query de productos dispararía un fetch sin filtro
+  // antes de que el efecto de sincronización corrija el estado — dos pedidos a la API en una
+  // carga directa o un refresh de /productos?search=..., sin garantía de qué respuesta llega
+  // última. Derivar con useMemo deja listos los filtros reales desde el primer render.
+  const filters = useMemo<Filters>(() => {
     const f: Filters = {};
     const search = searchParams.get('search');
     if (search) f.search = search;
@@ -153,8 +157,13 @@ export default function ProductsPage() {
     if (tag) f.tag = tag;
     const sort = searchParams.get('sort');
     if (sort) f.sort = sort;
-    setFilters(f);
-    setQuickTerm(search || '');
+    return f;
+  }, [searchParams]);
+
+  // Solo el texto visible del cuadro de búsqueda rápida necesita sincronizarse por efecto
+  // (es estado de UI editable por el usuario, no se deriva en cada render).
+  useEffect(() => {
+    setQuickTerm(searchParams.get('search') || '');
   }, [searchParams]);
 
   // Búsqueda de vendedores con debounce
