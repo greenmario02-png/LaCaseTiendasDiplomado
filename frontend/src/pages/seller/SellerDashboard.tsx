@@ -207,6 +207,54 @@ export default function SellerDashboard() {
           ))}
         </Grid>
 
+        {/* Actividad reciente de la comunidad */}
+        <Typography
+          variant="h6"
+          fontWeight={800}
+          sx={{ color: vision.text.primary, mb: 1.5, fontFamily: vision.font }}
+        >
+          {t('seller.dashboard.community.title')}
+        </Typography>
+        <Grid container spacing={2} mb={3}>
+          {[
+            {
+              label: t('seller.dashboard.community.notificationsReadRate'),
+              value: `${Math.round((data.community?.notificationsReadRate ?? 0) * 100)}%`,
+              color: '#6ad2ff',
+            },
+            {
+              label: t('seller.dashboard.community.bids'),
+              value: data.community?.bidsTotal ?? 0,
+              color: '#ff8008',
+            },
+            {
+              label: t('seller.dashboard.community.reviewsAvgRating'),
+              value: (data.community?.reviewsAvgRating ?? 0).toFixed(2),
+              color: '#00d12a',
+            },
+          ].map((k) => (
+            <Grid item xs={4} key={k.label}>
+              <Box sx={{ ...vision.card, p: 2, textAlign: 'center' }}>
+                <Typography
+                  variant="h6"
+                  fontWeight={800}
+                  sx={{
+                    background: `linear-gradient(135deg, ${k.color}, ${k.color}aa)`,
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    fontFamily: vision.font,
+                  }}
+                >
+                  {k.value}
+                </Typography>
+                <Typography variant="caption" sx={{ color: vision.text.secondary }}>
+                  {k.label}
+                </Typography>
+              </Box>
+            </Grid>
+          ))}
+        </Grid>
+
         <Grid container spacing={3}>
           {/* Ventas 30 días */}
           <Grid item xs={12} md={8}>

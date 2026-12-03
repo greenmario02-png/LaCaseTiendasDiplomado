@@ -33,6 +33,7 @@ import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import ReportIcon from '@mui/icons-material/Report';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import StarRateIcon from '@mui/icons-material/StarRate';
 import HistoryIcon from '@mui/icons-material/History';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import ForumIcon from '@mui/icons-material/Forum';
@@ -68,6 +69,7 @@ const MENU = [
   { to: '/admin/calendario', labelKey: 'admin.menu.calendar', fallback: 'Calendario', icon: <CalendarMonthIcon /> },
   { to: '/admin/foro', labelKey: 'admin.menu.forum', fallback: 'Foro LaCASE', icon: <ForumIcon /> },
   { to: '/admin/denuncias', labelKey: 'admin.menu.catalogReports', fallback: 'Denuncias del catálogo', icon: <ReportIcon /> },
+  { to: '/admin/resenas', labelKey: 'admin.menu.reviews', fallback: 'Reseñas', icon: <StarRateIcon /> },
   { to: '/admin/configuracion', labelKey: 'admin.menu.settings', fallback: 'Configuración global', icon: <SettingsIcon /> },
   { to: '/admin/rbac', labelKey: 'admin.menu.rbac', fallback: 'Roles y permisos', icon: <ManageAccountsIcon /> },
 ];

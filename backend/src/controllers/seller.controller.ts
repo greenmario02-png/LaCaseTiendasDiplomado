@@ -9,6 +9,8 @@ import { recordAudit } from './audit.controller';
 import { isInternalImagePath } from '../utils/imageSafety';
 import { assertOwnPaymentQr } from '../services/paymentQr.service';
 import { createNotification } from '../services/notification.service';
+import { getSellerReportsData } from '../services/sellerReports.service';
+import { getSellerCommunityStatsData } from '../services/communityStats.service';
 import { logger } from '../utils/logger';
 
 const PRODUCT_INCLUDE = {
@@ -336,7 +338,7 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
 
     const days30 = new Date(Date.now() - 30 * 86400000);
 
-    const [totalProducts, activeProducts, pendingProducts, totalSales, totalRevenue, recentOrders, salesRaw, ordersByStatus, unreadMessages, sellerInfo, customersServed] =
+    const [totalProducts, activeProducts, pendingProducts, totalSales, totalRevenue, recentOrders, salesRaw, ordersByStatus, unreadMessages, sellerInfo, customersServed, sellerCommunity] =
       await Promise.all([
         prisma.product.count({ where: { sellerId } }),
         prisma.product.count({ where: { sellerId, isActive: true, isApproved: true } }),
@@ -368,6 +370,7 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
           select: { rating: true, totalSales: true, storeName: true, storeLogo: true, isVerified: true },
         }),
         prisma.conversation.count({ where: { sellerId } }),
+        getSellerCommunityStatsData(sellerId),
       ]);
 
     // Ventas por día (serie de 30 días con ceros)
@@ -427,7 +430,25 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
       topProducts,
       sellerInfo,
       customersServed,
+      community: sellerCommunity,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** Reportes: ventas por periodo, productos más vendidos, existencias, pedidos por estado e ingresos,
+ * con rango de fechas elegible (por defecto, los últimos 30 días) para imprimir o exportar a PDF. */
+export async function getSellerReports(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const sellerId = req.user!.id;
+    const { startDate, endDate } = req.query as { startDate?: Date; endDate?: Date };
+    const end = endDate ?? new Date();
+    const start = startDate ?? new Date(end.getTime() - 29 * 86400000);
+    if (start > end) throw ApiError.badRequest('La fecha de inicio debe ser anterior a la fecha de fin');
+
+    const data = await getSellerReportsData(sellerId, start, end);
+    return ok(res, data);
   } catch (error) {
     next(error);
   }

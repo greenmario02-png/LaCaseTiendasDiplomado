@@ -427,6 +427,14 @@
         "usersByRole": "Usuários por função",
         "usersSeries": "Usuários"
       },
+      "community": {
+        "title": "Comunidade e atividade",
+        "conversationsActive": "Conversas ativas",
+        "messages": "Mensagens no período",
+        "notificationsReadRate": "Taxa de leitura das notificações",
+        "bids": "Lances no período",
+        "reviewsAvgRating": "Avaliação média das resenhas"
+      },
       "copyAlerts": {
         "body": "Foram detectadas muitas cópias de produtos nos últimos 30 dias. Você pode pausar as lojas suspeitas.",
         "copiesCount": "{{count}} cópia(s)",
@@ -2405,6 +2413,12 @@
         "revenueSeriesName": "Receita",
         "salesLast30Days": "Suas vendas — últimos 30 dias"
       },
+      "community": {
+        "title": "Atividade recente",
+        "notificationsReadRate": "Notificações lidas",
+        "bids": "Lances recebidos nos próprios leilões",
+        "reviewsAvgRating": "Avaliação média das avaliações"
+      },
       "header": {
         "subtitle": "Desempenho da sua loja na LaCase Multi Tiendas",
         "titleEmployee": "Painel do funcionário",
@@ -2655,6 +2669,7 @@
         "payments": "Meus pagamentos",
         "products": "Produtos",
         "promotions": "Promoções",
+        "reports": "Relatórios",
         "returns": "Devoluções",
         "settings": "Configurações",
         "team": "Equipe",
@@ -3016,6 +3031,29 @@
         "promoDeactivated": "Promoção finalizada",
         "selectProduct": "Escolha pelo menos um produto"
       }
+    },
+    "reports": {
+      "filters": "Filtros aplicados",
+      "from": "De",
+      "generatedAt": "Data e hora de geração",
+      "generatedBy": "Gerado por",
+      "lowStock": "Estoque baixo",
+      "lowStockCount": "Produtos com estoque baixo",
+      "okStock": "Normal",
+      "ordersByStatus": "Pedidos por status",
+      "print": "Imprimir / Exportar para PDF",
+      "product": "Produto",
+      "revenue": "Receita",
+      "salesByPeriod": "Vendas por período",
+      "status": "Status",
+      "stock": "Estoque",
+      "stockColumn": "Estoque",
+      "title": "Relatórios e indicadores",
+      "to": "Até",
+      "topProducts": "Produtos mais vendidos",
+      "totalOrders": "Pedidos do período",
+      "totalRevenue": "Receita do período",
+      "unitsSold": "Unidades vendidas"
     },
     "returns": {
       "buyerLabel": "Comprador:",

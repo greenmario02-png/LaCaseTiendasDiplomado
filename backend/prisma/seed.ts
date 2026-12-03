@@ -840,8 +840,9 @@ const RBAC_MENUS: Array<{ code: string; label: string; path: string; module: str
   { code: 'seller.payouts', label: 'Mis pagos', path: '/seller/pagos', module: 'seller', sortOrder: 9 },
   { code: 'seller.team', label: 'Equipo', path: '/seller/equipo', module: 'seller', sortOrder: 10 },
   { code: 'seller.returns', label: 'Devoluciones', path: '/seller/devoluciones', module: 'seller', sortOrder: 11 },
-  { code: 'seller.settings', label: 'Configuración', path: '/seller/configuracion', module: 'seller', sortOrder: 12 },
-  { code: 'seller.messages', label: 'Mensajes', path: '/mensajes', module: 'seller', sortOrder: 13 },
+  { code: 'seller.reports', label: 'Reportes', path: '/seller/reportes', module: 'seller', sortOrder: 12 },
+  { code: 'seller.settings', label: 'Configuración', path: '/seller/configuracion', module: 'seller', sortOrder: 13 },
+  { code: 'seller.messages', label: 'Mensajes', path: '/mensajes', module: 'seller', sortOrder: 14 },
   // Panel admin
   { code: 'admin.dashboard', label: 'Dashboard', path: '/admin', module: 'admin', sortOrder: 0 },
   { code: 'admin.products', label: 'Moderación productos', path: '/admin/productos', module: 'admin', sortOrder: 1 },
@@ -865,6 +866,7 @@ const RBAC_MENUS: Array<{ code: string; label: string; path: string; module: str
   { code: 'admin.rbac', label: 'Roles y permisos', path: '/admin/rbac', module: 'admin', sortOrder: 19 },
   { code: 'admin.jobs', label: 'Empleos', path: '/admin/empleos', module: 'admin', sortOrder: 20 },
   { code: 'admin.catalogReports', label: 'Denuncias del catálogo', path: '/admin/denuncias', module: 'admin', sortOrder: 21 },
+  { code: 'admin.reviews', label: 'Reseñas', path: '/admin/resenas', module: 'admin', sortOrder: 22 },
 ];
 
 async function seedRbac() {
@@ -1455,9 +1457,11 @@ async function main() {
   for (let i = 0; i < 40; i++) {
     const productId = productIds[faker.number.int({ min: 0, max: productIds.length - 1 })];
     const userId = customers[faker.number.int({ min: 0, max: customers.length - 1 })];
+    const producto = await prisma.product.findUnique({ where: { id: productId }, select: { sellerId: true } });
     await prisma.review.create({
       data: {
         productId,
+        sellerId: producto?.sellerId,
         userId,
         rating: faker.number.int({ min: 1, max: 5 }),
         comment: faker.datatype.boolean(0.7) ? reviewComment() : null,

@@ -33,3 +33,12 @@ export const updateSellerProfileSchema = z.object({
     freeShippingThreshold: numeric,
   }),
 });
+
+export const getSellerReportsSchema = z.object({
+  query: z
+    .object({
+      startDate: z.coerce.date().optional(),
+      endDate: z.coerce.date().optional(),
+    })
+    .passthrough(),
+});

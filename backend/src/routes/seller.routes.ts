@@ -9,7 +9,7 @@ import * as knownProductController from '../controllers/knownProduct.controller'
 import * as calendarController from '../controllers/calendar.controller';
 import * as jobController from '../controllers/job.controller';
 import { validate } from '../middlewares/validate';
-import { updateSellerProfileSchema } from '../schemas/seller.schemas';
+import { updateSellerProfileSchema, getSellerReportsSchema } from '../schemas/seller.schemas';
 import { createProductSchema, updateProductSchema, productTranslationSchema } from '../schemas/product.schemas';
 import { applicationStatusSchema, createJobSchema, updateJobSchema } from '../schemas/job.schemas';
 import { authenticate } from '../middlewares/auth';
@@ -23,6 +23,7 @@ router.use(authenticate, requireSeller);
 
 router.post('/upload', uploadSingleAuthenticated('image'));
 router.get('/dashboard', asyncHandler(sellerController.getSellerDashboard));
+router.get('/reports', validate(getSellerReportsSchema), asyncHandler(sellerController.getSellerReports));
 router.get('/calendar-events', asyncHandler(calendarController.sellerCalendarEvents));
 router.get('/sales-today', asyncHandler(calendarController.sellerSalesToday));
 router.get('/known-products', requireStoreAdmin, asyncHandler(knownProductController.sellerListKnownProducts));
