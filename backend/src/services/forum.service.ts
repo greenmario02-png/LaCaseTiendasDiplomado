@@ -241,7 +241,9 @@ export async function addReputation(giverUserId: number, targetUsername: string,
 
 export async function listCategories() {
   return prisma.forumCategory.findMany({
-    where: { isActive: true },
+    // Los subforos profesionales (requiresFieldId) y de universidad (universityId) no se listan
+    // acá: tienen su propio descubrimiento en /foro/verificacion y /foro/universidades.
+    where: { isActive: true, requiresFieldId: null, universityId: null },
     orderBy: { sortOrder: 'asc' },
     select: {
       id: true,

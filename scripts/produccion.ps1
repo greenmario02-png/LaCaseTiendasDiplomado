@@ -87,7 +87,8 @@ try {
   npx tsx scripts/probar-conexion.ts
   if ($LASTEXITCODE -ne 0) { throw "No hay conexion con la base. Usa la cadena del Session pooler de Supabase (puerto 5432) si la directa es solo IPv6." }
   $sql = Con-Limite 120 { npx prisma migrate diff --from-url $env:DATABASE_URL --to-schema-datamodel prisma/schema.prisma --script } "La comparacion de esquemas"
-  $drops = $sql -split "`n" | Where-Object { $_ -match "DROP\s+(TABLE|COLUMN|TYPE)" -or $_ -match "ALTER TABLE .* DROP" }
+  # "DROP NOT NULL"/"DROP DEFAULT" solo relajan una restriccion (no borran filas/columnas): no cuentan como borrado.
+  $drops = $sql -split "`n" | Where-Object { ($_ -match "DROP\s+(TABLE|COLUMN|TYPE)") -or ($_ -match "ALTER TABLE .* DROP" -and $_ -notmatch "DROP\s+(NOT NULL|DEFAULT)") }
   if ($drops) {
     Write-Host "ABORTADO: el cambio incluiria borrados:" -ForegroundColor Red
     $drops | ForEach-Object { Write-Host "  $_" }
@@ -95,7 +96,14 @@ try {
   }
   $cambios = ($sql -split "`n" | Where-Object { $_ -match "^(CREATE|ALTER)" }).Count
   Write-Host "Solo agrega estructura ($cambios sentencias, sin borrados)."
-  if ($cambios -gt 0) { Write-Host (Con-Limite 180 { npx prisma db push --skip-generate } "db push") }
+  if ($cambios -gt 0) {
+    $pushOut = Con-Limite 180 { npx prisma db push --skip-generate } "db push"
+    Write-Host $pushOut
+    # Con-Limite corre en un job aparte: $LASTEXITCODE del proceso padre no sirve aqui, hay que leer la salida.
+    if ($pushOut -match "accept-data-loss" -or $pushOut -match "^Error" -or $pushOut -match "P30\d\d") {
+      throw "db push fallo o pide --accept-data-loss (revisa el mensaje de arriba). No se siguio con las cuentas/deploy."
+    }
+  }
 
   # ---------- 3) Cuentas ----------
   Write-Host "`n[3/5] Renombrando/creando admin@, vendedor@ y comprador@lacase.test..." -ForegroundColor Cyan

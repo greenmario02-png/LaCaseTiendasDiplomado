@@ -8,6 +8,7 @@ import { ApiError } from '../utils/errors';
 import { ok, created, paginated } from '../utils/response';
 import { getCommissionConfig, setCommissionConfig, calculateCommission } from '../services/commission.service';
 import { createNotification } from '../services/notification.service';
+import { getCommunityStatsData } from '../services/communityStats.service';
 import { recordAudit } from './audit.controller';
 
 export async function dashboard(_req: AuthRequest, res: Response, next: NextFunction) {
@@ -170,11 +171,12 @@ export async function stats(_req: AuthRequest, res: Response, next: NextFunction
     // 6. Distribución de usuarios por rol
     const usersByRole = await prisma.user.groupBy({ by: ['role'], _count: true });
 
-    // 7. Subastas
-    const [activeAuctions, totalAuctions, closedAuctions] = await Promise.all([
+    // 7. Subastas y actividad de comunidad
+    const [activeAuctions, totalAuctions, closedAuctions, community] = await Promise.all([
       prisma.auction.count({ where: { isActive: true, endDate: { gt: now } } }),
       prisma.auction.count(),
       prisma.auction.count({ where: { isSold: true } }),
+      getCommunityStatsData(),
     ]);
 
     // 8. Ventas de la semana vs anterior
@@ -192,6 +194,7 @@ export async function stats(_req: AuthRequest, res: Response, next: NextFunction
       ordersByStatus,
       usersByRole,
       auctions: { activeAuctions, totalAuctions, closedAuctions },
+      community,
       weekRevenue,
       weekGrowth,
     });

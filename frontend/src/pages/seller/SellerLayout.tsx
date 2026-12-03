@@ -35,6 +35,7 @@ import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import GroupIcon from '@mui/icons-material/Group';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutline';
 import { useUnifiedTokens } from '../../theme';
 import { PageHeader } from '../../components/redesign/PageHeader';
@@ -57,6 +58,7 @@ const MENU_CONFIG = [
   { to: '/seller/devoluciones', labelKey: 'seller.layout.nav.returns', icon: <AssignmentReturnIcon /> },
   { to: '/mensajes', labelKey: 'seller.layout.nav.messages', icon: <ChatIcon /> },
   { to: '/seller/pedidos', labelKey: 'seller.layout.nav.orders', icon: <ReceiptLongIcon /> },
+  { to: '/seller/reportes', labelKey: 'seller.layout.nav.reports', icon: <AssessmentIcon /> },
   { to: '/seller/configuracion', labelKey: 'seller.layout.nav.settings', icon: <SettingsIcon />, adminOnly: true },
 ];
 

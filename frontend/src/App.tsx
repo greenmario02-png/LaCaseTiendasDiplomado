@@ -51,6 +51,7 @@ const AffiliatePage = lazy(() => import('./pages/AffiliatePage'));
 
 const SellerLayout = lazy(() => import('./pages/seller/SellerLayout'));
 const SellerDashboard = lazy(() => import('./pages/seller/SellerDashboard'));
+const SellerReports = lazy(() => import('./pages/seller/SellerReports'));
 const SellerProducts = lazy(() => import('./pages/seller/SellerProducts'));
 const SellerProductForm = lazy(() => import('./pages/seller/SellerProductForm'));
 const SellerBulkProducts = lazy(() => import('./pages/seller/SellerBulkProducts'));
@@ -89,6 +90,7 @@ const AdminCalendar = lazy(() => import('./pages/admin/AdminCalendar'));
 const AdminRbac = lazy(() => import('./pages/admin/AdminRbac'));
 const AdminForumPage = lazy(() => import('./pages/admin/AdminForumPage'));
 const AdminCatalogReports = lazy(() => import('./pages/admin/AdminCatalogReports'));
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'));
 const MyBuyerRatingPage = lazy(() => import('./pages/account/MyBuyerRatingPage'));
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
 const JobsPage = lazy(() => import('./pages/JobsPage'));
@@ -327,6 +329,7 @@ export default function App() {
           <Route path="productos/varios" element={<SellerBulkProducts />} />
           <Route path="productos/:id/editar" element={<SellerProductForm />} />
           <Route path="pedidos" element={<SellerOrders />} />
+          <Route path="reportes" element={<SellerReports />} />
           <Route path="subastas" element={<SellerAuctions />} />
           <Route path="configuracion" element={<RequireStoreAdmin><SellerSettings /></RequireStoreAdmin>} />
           <Route path="privilegiados" element={<RequireStoreAdmin><SellerPrivileged /></RequireStoreAdmin>} />
@@ -389,6 +392,7 @@ export default function App() {
           <Route path="calendario" element={<AdminCalendar />} />
           <Route path="foro" element={<AdminForumPage />} />
           <Route path="denuncias" element={<AdminCatalogReports />} />
+          <Route path="resenas" element={<AdminReviews />} />
           <Route path="configuracion" element={<AdminSettingsPage />} />
           <Route path="empleos" element={<AdminJobs />} />
           <Route path="postulaciones" element={<AdminJobApplications />} />

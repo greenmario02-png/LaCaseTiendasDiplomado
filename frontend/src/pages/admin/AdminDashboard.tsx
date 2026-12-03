@@ -27,6 +27,10 @@ import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
 import GavelIcon from '@mui/icons-material/Gavel';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import ForumIcon from '@mui/icons-material/Forum';
+import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
+import StarRateIcon from '@mui/icons-material/StarRate';
 import { api } from '../../services/api';
 import { useMoney } from '../../hooks/useMoney';
 import SalesTodayWidget from '../../components/ui/SalesTodayWidget';
@@ -115,6 +119,39 @@ export default function AdminDashboard() {
     { label: t('admin.dashboard.auctions.active'), fullLabel: t('admin.dashboard.auctions.activeFull'), value: s?.auctions?.activeAuctions ?? 0, color: '#4318ff' },
     { label: t('admin.dashboard.auctions.total'), fullLabel: t('admin.dashboard.auctions.totalFull'), value: s?.auctions?.totalAuctions ?? 0, color: '#6ad2ff' },
     { label: t('admin.dashboard.auctions.closed'), fullLabel: t('admin.dashboard.auctions.closedFull'), value: s?.auctions?.closedAuctions ?? 0, color: '#00d12a' },
+  ];
+
+  const communityCards = [
+    {
+      label: t('admin.dashboard.community.conversationsActive'),
+      value: s?.community?.conversationsActive ?? 0,
+      color: '#4318ff',
+      icon: <ForumIcon />,
+    },
+    {
+      label: t('admin.dashboard.community.messages'),
+      value: s?.community?.messagesTotal ?? 0,
+      color: '#6ad2ff',
+      icon: <ChatBubbleOutlineIcon />,
+    },
+    {
+      label: t('admin.dashboard.community.notificationsReadRate'),
+      value: `${((Number(s?.community?.notificationsReadRate) || 0) * 100).toFixed(1)}%`,
+      color: '#00b09b',
+      icon: <NotificationsActiveIcon />,
+    },
+    {
+      label: t('admin.dashboard.community.bids'),
+      value: s?.community?.bidsTotal ?? 0,
+      color: '#ffb800',
+      icon: <GavelIcon />,
+    },
+    {
+      label: t('admin.dashboard.community.reviewsAvgRating'),
+      value: (Number(s?.community?.reviewsAvgRating) || 0).toFixed(2),
+      color: '#f857a6',
+      icon: <StarRateIcon />,
+    },
   ];
 
   const salesChart = (s?.salesByDay ?? []).map((d: any) => ({ ...d, revenue: Math.round(Number(d.revenue)) }));
@@ -308,6 +345,30 @@ export default function AdminDashboard() {
                 </Typography>
                 <Typography variant="caption" sx={{ color: vision.text.muted }}>
                   {item.fullLabel}
+                </Typography>
+              </Box>
+            </Grid>
+          ))}
+        </Grid>
+
+        {/* Comunidad y actividad */}
+        <Box sx={{ mb: 1 }}>
+          <Typography variant="h6" fontWeight={800} sx={{ color: vision.text.primary, mb: 1.5, fontFamily: vision.font }}>
+            {t('admin.dashboard.community.title')}
+          </Typography>
+        </Box>
+        <Grid container spacing={2} mb={3}>
+          {communityCards.map((item) => (
+            <Grid item xs={6} md={2.4} key={item.label}>
+              <Box sx={{ ...vision.card, p: 2, textAlign: 'center', height: '100%' }}>
+                <Box sx={{ color: item.color, display: 'flex', justifyContent: 'center', mb: 0.5 }}>
+                  {item.icon}
+                </Box>
+                <Typography variant="h6" fontWeight={800} sx={{ color: vision.text.primary, fontFamily: vision.font }}>
+                  {item.value}
+                </Typography>
+                <Typography variant="caption" sx={{ color: vision.text.muted }}>
+                  {item.label}
                 </Typography>
               </Box>
             </Grid>

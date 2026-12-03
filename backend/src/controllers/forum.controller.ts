@@ -449,7 +449,14 @@ export async function listCities(req: Request, res: Response) {
   const cities = await prisma.forumCity.findMany({
     where: { isActive: true, ...(department ? { department } : {}) },
     orderBy: [{ department: 'asc' }, { sortOrder: 'asc' }],
-    include: { categories: { select: { categoryId: true, category: { select: { id: true, name: true, slug: true } } } } },
+    include: {
+      // Los subforos profesionales (requiresFieldId) y de universidad (universityId) tienen su propia
+      // sección y reglas de acceso — no deben listarse como etiquetas genéricas de la ciudad.
+      categories: {
+        where: { category: { requiresFieldId: null, universityId: null } },
+        select: { categoryId: true, category: { select: { id: true, name: true, slug: true } } },
+      },
+    },
   });
   return ok(res, cities);
 }
@@ -596,7 +603,10 @@ export async function adminGenerateCitySubforos(req: AuthRequest, res: Response)
   const city = await prisma.forumCity.findUnique({ where: { id } });
   if (!city) throw ApiError.notFound('Ciudad no encontrada');
 
-  const categories = await prisma.forumCategory.findMany({ where: { isActive: true } });
+  // Excluye subforos profesionales/universitarios: no son "subforos por defecto" de una ciudad.
+  const categories = await prisma.forumCategory.findMany({
+    where: { isActive: true, requiresFieldId: null, universityId: null },
+  });
   if (categories.length === 0) throw ApiError.badRequest('No hay subforos activos en el catálogo');
 
   await prisma.$transaction([
@@ -621,7 +631,10 @@ export async function adminGenerateCitySubforos(req: AuthRequest, res: Response)
 // Regenera los subforos por defecto de TODAS las ciudades activas.
 export async function adminGenerateAllCitySubforos(req: AuthRequest, res: Response) {
   const cities = await prisma.forumCity.findMany({ where: { isActive: true } });
-  const categories = await prisma.forumCategory.findMany({ where: { isActive: true } });
+  // Excluye subforos profesionales/universitarios: no son "subforos por defecto" de una ciudad.
+  const categories = await prisma.forumCategory.findMany({
+    where: { isActive: true, requiresFieldId: null, universityId: null },
+  });
   let total = 0;
   for (const city of cities) {
     const created = await prisma.forumCityCategory.createMany({

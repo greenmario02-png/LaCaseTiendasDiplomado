@@ -427,6 +427,14 @@
         "usersByRole": "Jaqinaka tama rol",
         "usersSeries": "Jaqinaka"
       },
+      "community": {
+        "title": "Comunidad y actividad",
+        "conversationsActive": "Conversaciones activas",
+        "messages": "Mensajes del período",
+        "notificationsReadRate": "Tasa de lectura de notificaciones",
+        "bids": "Pujas del período",
+        "reviewsAvgRating": "Calificación promedio de reseñas"
+      },
       "copyAlerts": {
         "body": "Se detectaron walja kopias aljatanaka qhipa 30 uru ukana. Atiwta pausar jupa qhatunaka sospechosas.",
         "copiesCount": "{{count}} kopia(s)",
@@ -2403,6 +2411,12 @@
         "revenueSeriesName": "Ingresos",
         "salesLast30Days": "Jumana aljawinaka — qhipa 30 uru"
       },
+      "community": {
+        "title": "Actividad reciente",
+        "notificationsReadRate": "Notificaciones leídas",
+        "bids": "Pujas recibidas en subastas propias",
+        "reviewsAvgRating": "Calificación promedio de reseñas"
+      },
       "header": {
         "subtitle": "Desempeno jumana qhatu Lakase Multi Qhatunaka",
         "titleEmployee": "Panel irnaqiri",
@@ -2653,6 +2667,7 @@
         "payments": "Nayana pagarawinaka",
         "products": "Aljatanaka",
         "promotions": "Promosyunanaka",
+        "reports": "Reportes",
         "returns": "Dewolusiyunes",
         "settings": "Kunfigurasyun",
         "team": "Irnaqirinaka",
@@ -3014,6 +3029,29 @@
         "promoDeactivated": "Promosyun finalisada",
         "selectProduct": "Ajllim ru pisi maya aljata"
       }
+    },
+    "reports": {
+      "filters": "Filtros aplicados",
+      "from": "Desde",
+      "generatedAt": "Fecha y hora de generación",
+      "generatedBy": "Generado por",
+      "lowStock": "Poco stock",
+      "lowStockCount": "Productos con poco stock",
+      "okStock": "Normal",
+      "ordersByStatus": "Pedidos por estado",
+      "print": "Imprimir / Exportar a PDF",
+      "product": "Producto",
+      "revenue": "Ingresos",
+      "salesByPeriod": "Ventas por periodo",
+      "status": "Estado",
+      "stock": "Existencias",
+      "stockColumn": "Stock",
+      "title": "Reportes e indicadores",
+      "to": "Hasta",
+      "topProducts": "Productos más vendidos",
+      "totalOrders": "Pedidos del período",
+      "totalRevenue": "Ingresos del período",
+      "unitsSold": "Unidades vendidas"
     },
     "returns": {
       "buyerLabel": "Alasiri:",
