@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+
 /**
  * Validación de imágenes subidas por FIRMA real del archivo (magic bytes) y limpieza de metadatos.
  * Nunca se confía en la extensión ni en el Content-Type que manda el cliente. SVG/HTML/GIF quedan fuera.
@@ -160,4 +162,32 @@ export function cleanUploadedImage(buf: Buffer | null | undefined): { buffer: Bu
   if (type) return { buffer: stripImageMetadata(buf, type), type };
   if (isGif(buf)) return { buffer: buf, type: 'gif' };
   return null;
+}
+
+// Lado mayor y calidad de recompresión para fotos subidas por usuarios (productos, avatares,
+// foro): no necesitamos resolución/calidad de archivo original, solo que se vean bien en
+// pantalla, y el espacio de Storage en el plan gratuito de Supabase es limitado (1 GB).
+const MAX_PHOTO_DIMENSION = 1600;
+const JPEG_QUALITY = 75;
+const WEBP_QUALITY = 75;
+const PNG_QUALITY = 80;
+
+/**
+ * Redimensiona (nunca agranda) y recomprime una foto ya limpiada por `cleanUploadedImage`.
+ * No toca GIF (podría ser animado, sharp solo conservaría el primer cuadro). Si la recompresión
+ * falla por algún motivo (imagen corrupta que igual pasó el sniff, etc.) devuelve el buffer
+ * original en vez de romper la subida.
+ */
+export async function compressImage(buf: Buffer, type: SafeImageType | 'gif'): Promise<Buffer> {
+  if (type === 'gif') return buf;
+  try {
+    const resized = sharp(buf)
+      .rotate()
+      .resize({ width: MAX_PHOTO_DIMENSION, height: MAX_PHOTO_DIMENSION, fit: 'inside', withoutEnlargement: true });
+    if (type === 'jpeg') return await resized.jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
+    if (type === 'webp') return await resized.webp({ quality: WEBP_QUALITY }).toBuffer();
+    return await resized.png({ quality: PNG_QUALITY, compressionLevel: 9 }).toBuffer();
+  } catch {
+    return buf;
+  }
 }

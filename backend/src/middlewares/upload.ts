@@ -8,7 +8,7 @@ import multer from 'multer';
 import { requireAdmin } from '../middlewares/roles';
 import { ApiError } from '../utils/errors';
 import { uploadBuffer } from '../utils/storage';
-import { cleanUploadedImage } from '../utils/imageSafety';
+import { cleanUploadedImage, compressImage } from '../utils/imageSafety';
 
 const UPLOAD_DIR = path.resolve(__dirname, '..', '..', 'uploads');
 const ALLOWED = ['.jpg', '.jpeg', '.png', '.webp', '.gif']; // SVG excluido: puede contener scripts (XSS)
@@ -58,8 +58,9 @@ export function uploadSingle(field: string) {
     const img = cleanUploadedImage(req.file.buffer);
     if (!img) return res.status(400).json({ error: { code: 'IMAGE_TYPE_NOT_ALLOWED', message: 'El archivo no es una imagen JPG, PNG, WebP o GIF válida' } });
     try {
-      const publicUrl = await uploadBuffer(img.buffer, 'general', req.file.originalname, req.file.mimetype);
-      return res.status(201).json({ data: { url: publicUrl, filename: path.basename(publicUrl), size: req.file.size } });
+      const compressed = await compressImage(img.buffer, img.type);
+      const publicUrl = await uploadBuffer(compressed, 'general', req.file.originalname, req.file.mimetype);
+      return res.status(201).json({ data: { url: publicUrl, filename: path.basename(publicUrl), size: compressed.length } });
     } catch (err) {
       return next(err);
     }
@@ -73,8 +74,9 @@ export function uploadSingleAuthenticated(field: string) {
     const img = cleanUploadedImage(req.file.buffer);
     if (!img) return res.status(400).json({ error: { code: 'IMAGE_TYPE_NOT_ALLOWED', message: 'El archivo no es una imagen JPG, PNG, WebP o GIF válida' } });
     try {
-      const publicUrl = await uploadBuffer(img.buffer, 'general', req.file.originalname, req.file.mimetype);
-      return res.status(201).json({ data: { url: publicUrl, filename: path.basename(publicUrl), size: req.file.size } });
+      const compressed = await compressImage(img.buffer, img.type);
+      const publicUrl = await uploadBuffer(compressed, 'general', req.file.originalname, req.file.mimetype);
+      return res.status(201).json({ data: { url: publicUrl, filename: path.basename(publicUrl), size: compressed.length } });
     } catch (err) {
       return next(err);
     }
