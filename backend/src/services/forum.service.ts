@@ -1250,15 +1250,26 @@ export async function getTrending() {
 }
 
 export async function getCitiesStats() {
-  const since = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-  const grouped = await prisma.forumPost.groupBy({
-    by: ['city'],
-    where: { createdAt: { gte: since }, deletedAt: null, isHidden: false },
-    _count: { _all: true },
-    orderBy: { _count: { city: 'desc' } },
-    take: 20,
-  });
-  return grouped.map((g) => ({ city: g.city, count: g._count._all }));
+  // Catálogo de ciudades activas (no solo las que tuvieron posts en los últimos 7 días):
+  // el sidebar usa esta lista para NAVEGAR entre comunidades regionales, así que una ciudad
+  // recién activada o con poca actividad reciente debe poder elegirse igual (con contador 0),
+  // en vez de desaparecer del todo cuando no hubo posts nuevos en la última semana.
+  const [cities, grouped] = await Promise.all([
+    prisma.forumCity.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { name: true },
+    }),
+    prisma.forumPost.groupBy({
+      by: ['city'],
+      where: { deletedAt: null, isHidden: false },
+      _count: { _all: true },
+    }),
+  ]);
+  const counts = new Map(grouped.map((g) => [g.city, g._count._all]));
+  return cities
+    .map((c) => ({ city: c.name, count: counts.get(c.name) ?? 0 }))
+    .sort((a, b) => b.count - a.count || a.city.localeCompare(b.city));
 }
 
 export async function getTopUsers() {
