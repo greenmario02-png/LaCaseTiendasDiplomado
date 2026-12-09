@@ -72,7 +72,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.3",
-    "jsdom": "^30.0.1",
+    "jsdom": "^30.1.2",
     "newman": "^6.2.2",
     "newman-reporter-htmlextra": "^1.23.1",
     "postcss": "^8.4.49",
@@ -81,6 +81,6 @@
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.65.0",
     "vite": "^6.0.0",
-    "vitest": "^4.1.10"
+    "vitest": "^5.0.3"
   }
 }
