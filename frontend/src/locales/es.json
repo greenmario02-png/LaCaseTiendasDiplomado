@@ -43,7 +43,7 @@
       "withdrawConfirm": "¿Quieres retirar tu postulación a \"{{title}}\"?",
       "withdrawSuccess": "Postulación retirada"
     },
-    "myOrders": "Mis pedidos",
+    "myOrders": "Mis compras",
     "myOrdersSubtitle": "Sigue el estado de tus compras",
     "profile": {
       "addresses": "Direcciones",
@@ -77,7 +77,8 @@
       "lastNameLabel": "Apellido",
       "lastOrdersTitle": "Últimos pedidos",
       "myAuctions": "Mis subastas",
-      "myOrders": "Mis pedidos",
+      "myOrders": "Mis compras",
+      "mySales": "Mis ventas",
       "noCoinMovements": "Todavía no tienes movimientos de monedas.",
       "noOrdersYet": "No hiciste compras todavía.",
       "notifications": "Notificaciones",

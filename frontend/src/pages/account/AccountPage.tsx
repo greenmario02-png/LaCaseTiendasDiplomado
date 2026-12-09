@@ -159,6 +159,9 @@ export default function AccountPage() {
             <Divider sx={{ my: 2 }} />
             <Box display="flex" flexDirection="column" gap={1}>
               <GhostButton to="/cuenta/pedidos">{t('account.profile.myOrders')}</GhostButton>
+              {(user?.role === 'SELLER' || user?.role === 'ADMIN') && (
+                <GhostButton to="/seller/pedidos">{t('account.profile.mySales')}</GhostButton>
+              )}
               <GhostButton to="/cuenta/direcciones">{t('account.profile.addresses')}</GhostButton>
               <GhostButton to="/cuenta/wishlist">{t('account.profile.wishlist')}</GhostButton>
               <GhostButton to="/cuenta/devoluciones">{t('account.profile.returns')}</GhostButton>

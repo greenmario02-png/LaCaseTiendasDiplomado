@@ -27,7 +27,7 @@ import GavelIcon from '@mui/icons-material/Gavel';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import ForumIcon from '@mui/icons-material/Forum';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ReportIcon from '@mui/icons-material/Report';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -45,16 +45,19 @@ import CurrencyRates from '../ui/CurrencyRates';
 import LanguageSwitcher from './LanguageSwitcher';
 import { usePendingPaymentCount, usePayT } from '../../lib/payments';
 
-/** Accesos directos arriba del menú de cuenta: pedidos, pago de pendientes (con contador) y mensajes. */
+/** Accesos directos arriba del menú de cuenta: mis compras (con contador de pendientes de pago) y mensajes. */
 export const ACCOUNT_SHORTCUTS = [
-  { id: 'orders', to: '/cuenta/pedidos', labelKey: 'menu.orders', badge: undefined },
-  { id: 'payPending', to: '/cuenta/pedidos?pago=pendiente', labelKey: 'menu.payPending', badge: 'pay' },
+  { id: 'orders', to: '/cuenta/pedidos', labelKey: 'menu.orders', badge: 'pay' },
   { id: 'messages', to: '/mensajes', labelKey: 'menu.messages', badge: 'chat' },
 ] as const;
+const [ORDERS_SHORTCUT, MESSAGES_SHORTCUT] = ACCOUNT_SHORTCUTS;
+
+/** Acceso directo adicional solo para quien tiene tienda: pedidos recibidos (distinto de "mis compras"). */
+export const SALES_SHORTCUT = { id: 'sales', to: '/seller/pedidos', labelKey: 'menu.sales', badge: undefined } as const;
 
 const SHORTCUT_ICONS: Record<string, React.ReactNode> = {
   orders: <ReceiptLongIcon fontSize="small" />,
-  payPending: <PaymentsOutlinedIcon fontSize="small" />,
+  sales: <Inventory2OutlinedIcon fontSize="small" />,
   messages: <ChatIcon fontSize="small" />,
 };
 
@@ -259,7 +262,7 @@ export default function Navbar() {
                 </Badge>
               </IconButton>
               <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
-                {ACCOUNT_SHORTCUTS.map((s) => {
+                {[ORDERS_SHORTCUT, ...(user.role === 'SELLER' || user.role === 'ADMIN' ? [SALES_SHORTCUT] : []), MESSAGES_SHORTCUT].map((s) => {
                   const count = s.badge === 'pay' ? pendingPay : s.badge === 'chat' ? unreadChat : 0;
                   return (
                     <MenuItem key={s.id} onClick={() => { handleClose(); navigate(s.to); }} sx={{ minHeight: 44, minWidth: 230 }}>

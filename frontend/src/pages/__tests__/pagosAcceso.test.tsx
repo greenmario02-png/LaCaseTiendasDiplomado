@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useCurrencyStore } from '../../stores/currencyStore';
 import { useCartSelection } from '../../stores/cartSelectionStore';
-import { ACCOUNT_SHORTCUTS } from '../../components/layout/Navbar';
+import { ACCOUNT_SHORTCUTS, SALES_SHORTCUT } from '../../components/layout/Navbar';
 
 /** Moneda en todas partes, selección del carrito, datos de pago, aviso aleatorio, chat al pagar y accesos al pago. */
 
@@ -71,6 +71,7 @@ function Where() {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  authState.user = { id: 5, email: 'c@t.com', role: 'CUSTOMER', firstName: 'Cli' };
   useCartSelection.setState({ excluded: [] });
   useCurrencyStore.setState({ selected: 'BOB', currencies: [{ code: 'BOB', name: 'Boliviano', symbol: 'Bs', rate: 1, isDefault: true }, { code: 'USD', name: 'Dólar', symbol: 'US$', rate: 10, isDefault: false }, { code: 'EUR', name: 'Euro', symbol: '€', rate: 12.5, isDefault: false }] });
   routeApi();
@@ -311,12 +312,15 @@ describe('Subida de imagen (sin URL) con vista previa', () => {
 });
 
 describe('Accesos directos al pago en el menú de cuenta', () => {
-  it('«Mis pedidos», «Pagar pedidos pendientes» (con contador) y «Mensajes» van primero', () => {
+  it('«Mis compras» (con contador) y «Mensajes» van primero', () => {
     expect(ACCOUNT_SHORTCUTS.map((i) => [i.id, i.to, i.badge])).toEqual([
-      ['orders', '/cuenta/pedidos', undefined],
-      ['payPending', '/cuenta/pedidos?pago=pendiente', 'pay'],
+      ['orders', '/cuenta/pedidos', 'pay'],
       ['messages', '/mensajes', 'chat'],
     ]);
+  });
+
+  it('«Mis ventas» es un acceso aparte, hacia /seller/pedidos', () => {
+    expect([SALES_SHORTCUT.id, SALES_SHORTCUT.to]).toEqual(['sales', '/seller/pedidos']);
   });
 
   it('la lista de pedidos filtra los pendientes de pago con ?pago=pendiente', async () => {
@@ -327,16 +331,26 @@ describe('Accesos directos al pago en el menú de cuenta', () => {
     expect(within(group).getByRole('button', { name: 'Pagar pedidos pendientes' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('el menú de cuenta muestra los accesos y el contador de pedidos por pagar', async () => {
+  it('el menú de cuenta muestra «Mis compras» con el contador de pendientes de pago', async () => {
     const { default: Navbar } = await import('../../components/layout/Navbar');
     const user = userEvent.setup();
     render(<MemoryRouter><Navbar /></MemoryRouter>);
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/orders/buyer/pending-payment-count'));
     await user.click(screen.getByRole('button', { name: 'Mi cuenta' }));
     const menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: /Mis pedidos/ })).toBeInTheDocument();
-    const pay = within(menu).getByRole('menuitem', { name: /Pagar pedidos pendientes/ });
-    await waitFor(() => expect(pay.textContent).toContain('(3)'));
+    const orders = within(menu).getByRole('menuitem', { name: /Mis compras/ });
+    await waitFor(() => expect(orders.textContent).toContain('(3)'));
     expect(within(menu).getByRole('menuitem', { name: /Mensajes/ })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: /Mis ventas/ })).toBeNull();
+  });
+
+  it('el menú de cuenta de un SELLER también muestra «Mis ventas»', async () => {
+    authState.user = { id: 7, email: 's@t.com', role: 'SELLER', firstName: 'Ven' };
+    const { default: Navbar } = await import('../../components/layout/Navbar');
+    const user = userEvent.setup();
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Mi cuenta' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: /Mis ventas/ })).toBeInTheDocument();
   });
 });

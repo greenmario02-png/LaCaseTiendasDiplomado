@@ -60,6 +60,7 @@
   "download": "Descargar",
   "qrTitle": "QR de pago de la tienda",
   "qrHint": "Escanéalo desde tu banca móvil y luego envía tu comprobante.",
+  "qrHolderWarning": "Verifica que el nombre y el número de cuenta del QR coincidan con los datos de la tienda antes de pagar.",
   "proofFor": "Comprobante del pedido #{{id}}",
   "system": {
     "ORDER_LINKED": "Conversación del pedido #{{id}}",
@@ -79,7 +80,7 @@
     "expand": "Ver detalle del pedido",
     "markPaid": "Marcar como pagado",
     "rejectProof": "Rechazar comprobante",
-    "markPaidConfirm": "¿Confirmas que recibiste el pago de este pedido? Se avisará al comprador.",
+    "markPaidConfirm": "Antes de confirmar, revisa en tu banca móvil que el dinero ya está efectivamente en tu cuenta — no te bases solo en el comprobante. Si algo no coincide o tienes dudas, llama a tu banco antes de confirmar o rechazar.\n\n¿Confirmas que recibiste el pago de este pedido? Se avisará al comprador.",
     "rejectProofConfirm": "¿Rechazar este comprobante? Se avisará al comprador para que envíe uno nuevo.",
     "paymentConfirmedBadge": "Pago confirmado ✓",
     "paymentRejectedBadge": "Comprobante rechazado",

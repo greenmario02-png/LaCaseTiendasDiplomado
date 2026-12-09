@@ -13,7 +13,8 @@ export const PAY_NS = 'pagos';
 const es = {
   menu: {
     quick: 'Accesos rápidos',
-    orders: 'Mis pedidos',
+    orders: 'Mis compras',
+    sales: 'Mis ventas',
     payPending: 'Pagar pedidos pendientes',
     payPendingCount: '{{count}} por pagar',
     messages: 'Mensajes',

@@ -43,7 +43,7 @@
       "withdrawConfirm": "Deseja retirar sua candidatura para \"{{title}}\"?",
       "withdrawSuccess": "Candidatura retirada"
     },
-    "myOrders": "Meus pedidos",
+    "myOrders": "Minhas compras",
     "myOrdersSubtitle": "Acompanhe o status das suas compras",
     "profile": {
       "addresses": "Endereços",
@@ -76,7 +76,8 @@
       "lastNameLabel": "Sobrenome",
       "lastOrdersTitle": "Últimos pedidos",
       "myAuctions": "Meus leilões",
-      "myOrders": "Meus pedidos",
+      "myOrders": "Minhas compras",
+      "mySales": "Minhas vendas",
       "noCoinMovements": "Você ainda não tem movimentações de moedas.",
       "noOrdersYet": "Você ainda não fez compras.",
       "notifications": "Notificações",

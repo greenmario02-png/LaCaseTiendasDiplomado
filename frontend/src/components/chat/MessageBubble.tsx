@@ -116,6 +116,9 @@ function MessageBubble({ msg: m, myId, otherName, tokens, readColor, compact, on
             <Typography variant="caption" sx={{ display: 'block', mt: 0.75, opacity: 0.9 }}>
               {c('qrHint')}
             </Typography>
+            <Typography variant="caption" color="warning.dark" sx={{ display: 'block', mt: 0.5, fontWeight: 600 }}>
+              {c('qrHolderWarning')}
+            </Typography>
           </Box>
         )}
         {isImage && imgSrc && image(imgSrc, att?.width, att?.height)}
