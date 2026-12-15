@@ -174,6 +174,10 @@ describe('Seller workflow — E2E (onboarding + moderación)', () => {
     expect(approve.status).toBe(200);
     expect(approve.body.data.isApproved).toBe(true);
 
+    // Este flujo comprueba la moderación configurando explícitamente el modo de aprobación requerida.
+    const { prisma } = await import('../src/config/database');
+    await prisma.user.update({ where: { id: sellerId }, data: { requireProductApproval: true } });
+
     // 3. Seller publica producto (queda pendiente de moderación)
     const login = await request(app).post('/api/auth/login').send({ email, password: 'password123' });
     const sellerToken = login.body.data.accessToken;

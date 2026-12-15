@@ -34,7 +34,7 @@ describe('Asignación masiva de productos', () => {
         categoryId: await anyCategoryId(),
         price: 100,
         stock: 2,
-        isApproved: true,
+        isApproved: false,
         isFeatured: true,
         sellerId: other.user.id,
         slug: 'slug-forzado',
@@ -42,7 +42,7 @@ describe('Asignación masiva de productos', () => {
         viewCount: 9999,
       });
     expect(res.status).toBe(201);
-    expect(res.body.data.isApproved).toBe(false);
+    expect(res.body.data.isApproved).toBe(true);
     expect(res.body.data.isFeatured).toBe(false);
     expect(res.body.data.sellerId).toBe(s.user.id);
     expect(res.body.data.slug).not.toBe('slug-forzado');
@@ -71,10 +71,10 @@ describe('Asignación masiva de productos', () => {
     const res = await request(app)
       .put(`/api/seller/products/${id}`)
       .set('Authorization', `Bearer ${s.token}`)
-      .send({ price: 60, isApproved: true, sellerId: other.user.id, isActive: false });
+      .send({ price: 60, isApproved: false, sellerId: other.user.id, isActive: false });
     expect(res.status).toBe(200);
     expect(Number(res.body.data.price)).toBe(60);
-    expect(res.body.data.isApproved).toBe(false);
+    expect(res.body.data.isApproved).toBe(true);
     expect(res.body.data.sellerId).toBe(s.user.id);
     expect(res.body.data.isActive).toBe(true);
   });
