@@ -9,6 +9,7 @@ const numeric = z
 // Lista blanca de campos editables del perfil de tienda; el resto se descarta.
 export const updateSellerProfileSchema = z.object({
   body: z.object({
+    requireProductApproval: z.boolean().optional(),
     storeName: text(150),
     storeDescription: text(5000),
     storeLogo: text(2000),

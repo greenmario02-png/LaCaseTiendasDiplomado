@@ -184,7 +184,7 @@ export async function logout(refreshToken: string) {
 }
 
 export async function findUserById(userId: number) {
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
@@ -216,6 +216,7 @@ export async function findUserById(userId: number) {
       totalSales: true,
       isVerified: true,
       isApproved: true,
+      requireProductApproval: true,
       storeRole: true,
       storeOwnerId: true,
       gamerCoins: true,
@@ -226,6 +227,11 @@ export async function findUserById(userId: number) {
       },
     },
   });
+  if (user && (user.role !== 'SELLER' || user.storeRole !== 'OWNER')) {
+    const { requireProductApproval: _hiddenApprovalSetting, ...profile } = user;
+    return profile;
+  }
+  return user;
 }
 
 export function getRefreshExpiry() {

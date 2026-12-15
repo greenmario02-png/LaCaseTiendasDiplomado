@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin, BadgeCheck } from 'lucide-react';
-import { Box, Typography, Paper, TextField, Grid, Alert, CircularProgress, MenuItem, Chip, Avatar, IconButton } from '@mui/material';
+import { Box, Typography, Paper, TextField, Grid, Alert, CircularProgress, MenuItem, Chip, Avatar, IconButton, FormControlLabel, Switch } from '@mui/material';
 import { PrimaryButton, SecondaryButton, GhostButton } from '../../components/redesign/Buttons';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
@@ -47,6 +47,7 @@ export default function SellerSettings() {
     whatsappPhone: '',
     paymentQrUrl: '',
     freeShippingThreshold: '',
+    requireProductApproval: false,
   });
   const [initialImages, setInitialImages] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -114,6 +115,7 @@ export default function SellerSettings() {
         whatsappPhone: (user as any).whatsappPhone || '',
         paymentQrUrl: (user as any).paymentQrUrl || '',
         freeShippingThreshold: (user as any).freeShippingThreshold != null ? String((user as any).freeShippingThreshold) : '',
+        requireProductApproval: (user as any).requireProductApproval === true,
       });
       setInitialImages({
         storeLogo: (user as any).storeLogo || '',
@@ -142,6 +144,7 @@ export default function SellerSettings() {
     try {
       // Las imágenes solo viajan si cambiaron (una imagen antigua por enlace no se reenvía); vacío = quitarla (null).
       const payload: Record<string, unknown> = { ...form };
+      if (user?.role !== 'SELLER' || user.storeRole !== 'OWNER') delete payload.requireProductApproval;
       for (const k of IMAGE_FIELDS) {
         if (form[k] === (initialImages[k] ?? '')) delete payload[k];
         else payload[k] = form[k] || null;
@@ -207,6 +210,19 @@ export default function SellerSettings() {
           <Grid item xs={12}>
             <TextField label={t('seller.settings.descriptionLabel')} value={form.storeDescription} onChange={(e) => setForm({ ...form, storeDescription: e.target.value })} fullWidth multiline rows={3} />
           </Grid>
+          {user?.role === 'SELLER' && user.storeRole === 'OWNER' && (
+            <Grid item xs={12}>
+              <Paper variant="outlined" sx={{ p: 2 }}>
+                <FormControlLabel
+                  control={<Switch checked={form.requireProductApproval} onChange={(e) => setForm((f) => ({ ...f, requireProductApproval: e.target.checked }))} />}
+                  label={t('seller.settings.requireProductApprovalLabel')}
+                />
+                <Typography variant="body2" color="text.secondary" sx={{ ml: 7 }}>
+                  {t(form.requireProductApproval ? 'seller.settings.requireProductApprovalOn' : 'seller.settings.requireProductApprovalOff')}
+                </Typography>
+              </Paper>
+            </Grid>
+          )}
           <Grid item xs={12}>
             <TextField
               label={t('seller.settings.bioLabel')}

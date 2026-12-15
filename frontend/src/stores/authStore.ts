@@ -19,6 +19,7 @@ export interface User {
   role: 'ADMIN' | 'SELLER' | 'CUSTOMER';
   storeName?: string | null;
   isApproved?: boolean;
+  requireProductApproval?: boolean;
   gamerCoins?: number;
   storeRole?: 'OWNER' | 'ADMIN' | 'EMPLOYEE' | null;
   storeOwnerId?: number | null;

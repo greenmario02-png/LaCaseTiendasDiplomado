@@ -65,6 +65,12 @@ export async function createProduct(req: AuthRequest, res: Response, next: NextF
     if (!user.isApproved) throw ApiError.forbidden('Tu tienda debe ser aprobada por un administrador');
     if (user.storePaused) throw ApiError.forbidden('Tu tienda está pausada por el administrador. No puedes publicar productos por el momento');
 
+    // La política pertenece a la tienda (dueño), también cuando publica un empleado.
+    const policyOwnerId = user.storeRole === 'EMPLOYEE' ? user.storeOwnerId : userId;
+    const approvalOwner = policyOwnerId && policyOwnerId !== userId
+      ? await prisma.user.findUnique({ where: { id: policyOwnerId }, select: { requireProductApproval: true } })
+      : user;
+
     // req.body ya viene filtrado por createProductSchema (lista blanca de campos)
     const { attributes, tags, images, ...data } = req.body;
 
@@ -97,6 +103,7 @@ export async function createProduct(req: AuthRequest, res: Response, next: NextF
       data: {
         ...data,
         sellerId: userId,
+        isApproved: approvalOwner?.requireProductApproval === false,
         slug,
         sku: skuFinal,
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -555,7 +562,11 @@ function daysLeft(changedAt: Date | null, cooldownDays: number): number {
 export async function updateSellerProfile(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = req.user!.id;
+    if (req.body.requireProductApproval !== undefined && (req.user!.role !== Role.SELLER || req.user!.storeRole !== 'OWNER')) {
+      throw ApiError.forbidden('Solo el dueño de la tienda puede cambiar la aprobación automática de productos');
+    }
     const allowed = [
+      'requireProductApproval',
       'storeName',
       'storeDescription',
       'storeLogo',
@@ -648,6 +659,10 @@ export async function updateSellerProfile(req: AuthRequest, res: Response, next:
       } catch {
         /* el aviso no debe impedir guardar */
       }
+    }
+    if (req.user!.role !== Role.SELLER || req.user!.storeRole !== 'OWNER') {
+      const { requireProductApproval: _hiddenApprovalSetting, ...profile } = user;
+      return ok(res, profile);
     }
     return ok(res, user);
   } catch (error) {

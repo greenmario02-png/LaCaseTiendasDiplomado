@@ -119,6 +119,7 @@ whatsappPhone      String?
   isApproved         Boolean   @default(false)
   isActive           Boolean   @default(true)
   storePaused        Boolean   @default(false)
+  requireProductApproval Boolean @default(false)
   storeRole          String?   @default("OWNER")
   storeOwnerId       Int?
   storeOwner         User?     @relation("StoreEmployees", fields: [storeOwnerId], references: [id], onDelete: SetNull)
