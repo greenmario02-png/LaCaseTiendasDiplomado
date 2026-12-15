@@ -60,6 +60,7 @@ export default function SellerProductForm() {
   const isEdit = Boolean(id);
   const [translations, setTranslations] = useState<Record<string, { name?: string; description?: string }>>({});
   const [translateOpen, setTranslateOpen] = useState(false);
+  const [confirmUpdateOpen, setConfirmUpdateOpen] = useState(false);
 
   const [categories, setCategories] = useState<any[]>([]);
   const [attrs, setAttrs] = useState<any[]>([]);
@@ -571,6 +572,14 @@ export default function SellerProductForm() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const requestSubmit = () => {
+    if (isEdit) {
+      setConfirmUpdateOpen(true);
+      return;
+    }
+    void submit();
   };
 
   // Objeto para la vista previa del card (ProductCard)
@@ -1427,7 +1436,7 @@ export default function SellerProductForm() {
             <GhostButton type="button" onClick={close}>
               {t('seller.productForm.actions.cancel')}
             </GhostButton>
-            <PrimaryButton type="button" onClick={submit} disabled={loading}>
+            <PrimaryButton type="button" onClick={requestSubmit} disabled={loading}>
               {loading ? <CircularProgress size={20} color="inherit" /> : t('seller.productForm.actions.save')}
             </PrimaryButton>
           </Box>
@@ -1446,7 +1455,7 @@ export default function SellerProductForm() {
                 {t('seller.productForm.actions.next')}
               </PrimaryButton>
             ) : (
-              <PrimaryButton type="button" onClick={submit} disabled={loading}>
+              <PrimaryButton type="button" onClick={requestSubmit} disabled={loading}>
                 {loading ? <CircularProgress size={20} color="inherit" /> : t('seller.productForm.actions.publish')}
               </PrimaryButton>
             )}
@@ -1463,6 +1472,31 @@ export default function SellerProductForm() {
           onSaved={setTranslations}
         />
       )}
+
+      <Dialog open={confirmUpdateOpen} onClose={() => !loading && setConfirmUpdateOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>{t('seller.productForm.confirmUpdateTitle')}</DialogTitle>
+        <DialogContent>
+          <Typography>{t('seller.productForm.confirmUpdateMessage', { name: form.name })}</Typography>
+          <Typography variant="body2" color="text.secondary" mt={1.5}>
+            {t('seller.productForm.confirmUpdateHistory')}
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <GhostButton type="button" onClick={() => setConfirmUpdateOpen(false)} disabled={loading}>
+            {t('seller.productForm.actions.cancel')}
+          </GhostButton>
+          <PrimaryButton
+            type="button"
+            onClick={() => {
+              setConfirmUpdateOpen(false);
+              void submit();
+            }}
+            disabled={loading}
+          >
+            {loading ? <CircularProgress size={18} color="inherit" /> : t('seller.productForm.actions.save')}
+          </PrimaryButton>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 }

@@ -2430,6 +2430,7 @@
       },
       "kpis": {
         "activeProducts": "{{count}} activos",
+        "refundsDeducted": "Reembolsos completados descontados: {{amount}}",
         "customersServed": "Clientes atendidos",
         "pendingModeration": "Pendientes moderación",
         "revenue": "Ingresos",
@@ -2776,6 +2777,9 @@
       "title": "Compradores privilegiados"
     },
     "productForm": {
+      "confirmUpdateTitle": "Confirmar cambios del producto",
+      "confirmUpdateMessage": "Vas a guardar los cambios de «{{name}}». ¿Quieres continuar?",
+      "confirmUpdateHistory": "La actualización no modifica las ventas históricas ni los reportes de pedidos ya realizados.",
       "actions": {
         "addAttribute": "Agregar atributo",
         "back": "Anterior",
@@ -2904,9 +2908,17 @@
         "copyProduct": "Copiar producto",
         "labels": "Etiquetas",
         "newProduct": "Nuevo producto",
-        "scan": "Escanear"
+        "scan": "Escanear",
+        "delete": "Desactivar producto",
+        "reactivate": "Reactivar producto"
       },
       "confirmDelete": "¿Eliminar este producto?",
+      "confirmDeleteTitle": "Desactivar producto",
+      "confirmDeleteMessage": "¿Quieres desactivar «{{name}}» del catálogo?",
+      "confirmDeleteHistory": "Esto es un borrado lógico: el producto dejará de publicarse, pero sus ventas, pedidos e ingresos históricos se conservarán. Una devolución se registra desde la solicitud de devolución.",
+      "confirmReactivateTitle": "Reactivar producto",
+      "confirmReactivateMessage": "¿Quieres volver a publicar «{{name}}»?",
+      "confirmReactivate": "¿Reactivar este producto?",
       "copyDialog": {
         "cancel": "Cancelar",
         "copyButton": "Copiar",
@@ -2931,7 +2943,9 @@
       },
       "status": {
         "approved": "Aprobado",
-        "deleted": "Eliminado",
+        "active": "Activo",
+        "activePending": "Activo · pendiente de aprobación",
+        "deleted": "Desactivado (borrado lógico)",
         "pending": "Pendiente"
       },
       "table": {
@@ -2945,7 +2959,8 @@
       "title": "Mis productos ({{count}})",
       "toast": {
         "copied": "Producto copiado. Completa imagen y precio para publicarlo.",
-        "deleted": "Producto eliminado"
+        "deleted": "Producto desactivado",
+        "reactivated": "Producto reactivado"
       }
     },
     "promotions": {
@@ -3057,6 +3072,7 @@
       "topProducts": "Productos más vendidos",
       "totalOrders": "Pedidos del período",
       "totalRevenue": "Ingresos del período",
+      "completedRefunds": "Reembolsos completados descontados: {{amount}}",
       "unitsSold": "Unidades vendidas"
     },
     "returns": {

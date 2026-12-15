@@ -1,5 +1,5 @@
 import React, { useMemo,  useEffect, useState  } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Modal, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { api, getErrorMessage, resolveImageUrl } from '../services/api';
 import { uploadImage } from '../services/upload';
@@ -29,6 +29,7 @@ export default function SellerProductFormScreen({ navigation, route }: any) {
   const [imageUrl, setImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [loading, setLoading] = useState(Boolean(editingId));
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -74,11 +75,7 @@ export default function SellerProductFormScreen({ navigation, route }: any) {
     }
   };
 
-  const save = async () => {
-    if (!form.name.trim()) return Alert.alert(t('mobile.common.missingInfoTitle'), t('mobile.sellerProductForm.nameRequiredMessage'));
-    if (!form.categoryId) return Alert.alert(t('mobile.common.missingInfoTitle'), t('mobile.sellerProductForm.categoryRequiredMessage'));
-    if (!form.price.trim() || Number(form.price) <= 0) return Alert.alert(t('mobile.common.missingInfoTitle'), t('mobile.sellerProductForm.priceInvalidMessage'));
-
+  const performSave = async () => {
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {
@@ -109,11 +106,23 @@ export default function SellerProductFormScreen({ navigation, route }: any) {
     }
   };
 
+  const save = () => {
+    if (!form.name.trim()) return Alert.alert(t('mobile.common.missingInfoTitle'), t('mobile.sellerProductForm.nameRequiredMessage'));
+    if (!form.categoryId) return Alert.alert(t('mobile.common.missingInfoTitle'), t('mobile.sellerProductForm.categoryRequiredMessage'));
+    if (!form.price.trim() || Number(form.price) <= 0) return Alert.alert(t('mobile.common.missingInfoTitle'), t('mobile.sellerProductForm.priceInvalidMessage'));
+    if (editingId) {
+      setConfirmSaveOpen(true);
+      return;
+    }
+    void performSave();
+  };
+
   if (loading) {
     return <LoadingState />;
   }
 
   return (
+    <>
     <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
       <Text style={styles.title}>{editingId ? t('mobile.sellerProductForm.titleEdit') : t('mobile.sellerProductForm.titleNew')}</Text>
 
@@ -193,6 +202,31 @@ export default function SellerProductFormScreen({ navigation, route }: any) {
       <NeoButton title={editingId ? t('mobile.sellerProductForm.saveChangesButton') : t('mobile.sellerProductForm.createButton')} onPress={save} disabled={saving} style={styles.save} />
       <NeoButton title={t('mobile.common.cancel')} variant="ghost" onPress={() => navigation.goBack()} />
     </ScrollView>
+    <Modal transparent visible={confirmSaveOpen} animationType="fade" onRequestClose={() => !saving && setConfirmSaveOpen(false)}>
+      <View style={styles.confirmOverlay}>
+        <View style={styles.confirmCard}>
+          <Text style={styles.confirmTitle}>{t('mobile.sellerProductForm.confirmUpdateTitle')}</Text>
+          <Text style={styles.confirmMessage}>{t('mobile.sellerProductForm.confirmUpdateMessage', { name: form.name })}</Text>
+          <Text style={styles.confirmNote}>{t('mobile.sellerProductForm.confirmUpdateHistory')}</Text>
+          <View style={styles.confirmActions}>
+            <Pressable style={styles.confirmCancel} disabled={saving} onPress={() => setConfirmSaveOpen(false)}>
+              <Text style={styles.confirmCancelText}>{t('mobile.common.cancel')}</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.confirmButton, saving && { opacity: 0.6 }]}
+              disabled={saving}
+              onPress={() => {
+                setConfirmSaveOpen(false);
+                void performSave();
+              }}
+            >
+              <Text style={styles.confirmButtonText}>{t('mobile.sellerProductForm.saveChangesButton')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -212,4 +246,14 @@ const makeStyles = (colors: any) =>
   chipText: { fontSize: 12, color: colors.text },
   chipTextActive: { color: '#fff', fontWeight: '700' },
   save: { marginTop: 24 },
+  confirmOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'center', padding: 24 },
+  confirmCard: { backgroundColor: colors.surface, borderRadius: 18, padding: 20, borderWidth: 1, borderColor: colors.border },
+  confirmTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginBottom: 10 },
+  confirmMessage: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  confirmNote: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 12 },
+  confirmActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
+  confirmCancel: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
+  confirmCancelText: { color: colors.text, fontWeight: '700' },
+  confirmButton: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8, backgroundColor: colors.primary },
+  confirmButtonText: { color: '#fff', fontWeight: '800' },
 });

@@ -928,6 +928,9 @@
       "withdrawSentTitle": "Solicitud enviada"
     },
     "sellerProductForm": {
+      "confirmUpdateTitle": "Confirmar cambios del producto",
+      "confirmUpdateMessage": "Vas a guardar los cambios de «{{name}}». ¿Quieres continuar?",
+      "confirmUpdateHistory": "La actualización no modifica las ventas históricas ni los reportes de pedidos ya realizados.",
       "categoryHint": "Elige una categoría de la lista.",
       "categoryLabel": "Categoría *",
       "categoryRequiredMessage": "Elige la categoría del producto.",
@@ -960,13 +963,17 @@
     "sellerProducts": {
       "deleteConfirmMessage": "¿Eliminar «{{name}}»?",
       "deleteConfirmTitle": "Eliminar producto",
+      "deleteConfirmHistory": "El producto dejará de publicarse, pero sus ventas y pedidos históricos se conservarán. Las devoluciones se registran desde la solicitud de devolución.",
       "emptyProducts": "Todavía no tienes productos.",
       "newProductButton": "＋ Nuevo producto",
       "noImage": "Sin img",
       "noSku": "Sin SKU",
       "reactivateButton": "Reactivar",
-      "statusApproved": "Aprobado",
-      "statusDeleted": "Eliminado",
+      "reactivateConfirmTitle": "Reactivar producto",
+      "reactivateConfirmMessage": "¿Quieres volver a publicar «{{name}}»?",
+      "statusApproved": "Activo",
+      "statusActivePending": "Activo · pendiente de aprobación",
+      "statusDeleted": "Desactivado (borrado lógico)",
       "statusPending": "Pendiente",
       "stockLabel": "Stock: {{stock}}",
       "titleWithCount": "Mis productos ({{count}})"

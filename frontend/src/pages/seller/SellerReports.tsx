@@ -32,6 +32,7 @@ interface ReportsData {
   range: { startDate: string; endDate: string };
   revenueByDay: { date: string; revenue: number; orders: number }[];
   totalRevenue: number;
+  totalRefunds: number;
   ordersByStatus: { status: string; count: number }[];
   topProducts: { productId: number; name: string; quantitySold: number; revenue: number }[];
   stock: { id: number; name: string; stock: number; lowStock: boolean }[];
@@ -121,6 +122,12 @@ export default function SellerReports() {
                 </Typography>
                 <Typography variant="h5" fontWeight={800}>
                   {money(data.totalRevenue)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {t('seller.reports.completedRefunds', {
+                    amount: money(data.totalRefunds ?? 0),
+                    defaultValue: 'Reembolsos completados descontados: {{amount}}',
+                  })}
                 </Typography>
               </Box>
             </Grid>

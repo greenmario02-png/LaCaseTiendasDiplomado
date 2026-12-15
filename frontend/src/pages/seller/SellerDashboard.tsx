@@ -74,14 +74,32 @@ export default function SellerDashboard() {
     ? [
         { label: t('seller.dashboard.kpis.salesMade'), value: data.totalSales, icon: <ReceiptLongIcon />, color: 'info.main' },
         { label: t('seller.dashboard.kpis.customersServed'), value: data.customersServed ?? 0, icon: <ChatIcon />, color: 'success.main' },
-        { label: t('seller.dashboard.kpis.revenue'), value: money(data.totalRevenue), icon: <AttachMoneyIcon />, color: 'warning.main' },
+        {
+          label: t('seller.dashboard.kpis.revenue'),
+          value: money(data.totalRevenue),
+          sub: t('seller.dashboard.kpis.refundsDeducted', {
+            amount: money(data.totalRefunds ?? 0),
+            defaultValue: 'Reembolsos completados descontados: {{amount}}',
+          }),
+          icon: <AttachMoneyIcon />,
+          color: 'warning.main',
+        },
         { label: t('seller.dashboard.kpis.unreadMessages'), value: data.unreadMessages, icon: <PendingIcon />, color: 'error.main' },
       ]
     : [
         { label: t('seller.dashboard.kpis.totalProducts'), value: data.totalProducts, sub: t('seller.dashboard.kpis.activeProducts', { count: data.activeProducts }), icon: <InventoryIcon />, color: 'primary.main' },
         { label: t('seller.dashboard.kpis.pendingModeration'), value: data.pendingProducts, icon: <PendingIcon />, color: 'error.main' },
         { label: t('seller.dashboard.kpis.sales'), value: data.totalSales, icon: <ReceiptLongIcon />, color: 'info.main' },
-        { label: t('seller.dashboard.kpis.totalRevenue'), value: money(data.totalRevenue), icon: <AttachMoneyIcon />, color: 'warning.main' },
+        {
+          label: t('seller.dashboard.kpis.totalRevenue'),
+          value: money(data.totalRevenue),
+          sub: t('seller.dashboard.kpis.refundsDeducted', {
+            amount: money(data.totalRefunds ?? 0),
+            defaultValue: 'Reembolsos completados descontados: {{amount}}',
+          }),
+          icon: <AttachMoneyIcon />,
+          color: 'warning.main',
+        },
       ];
 
   const revenueKpis = [

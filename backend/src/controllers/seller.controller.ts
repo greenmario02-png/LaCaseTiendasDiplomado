@@ -9,7 +9,7 @@ import { recordAudit } from './audit.controller';
 import { isInternalImagePath } from '../utils/imageSafety';
 import { assertOwnPaymentQr } from '../services/paymentQr.service';
 import { createNotification } from '../services/notification.service';
-import { getSellerReportsData } from '../services/sellerReports.service';
+import { getCompletedReturnAmount, getSellerReportsData } from '../services/sellerReports.service';
 import { getSellerCommunityStatsData } from '../services/communityStats.service';
 import { logger } from '../utils/logger';
 
@@ -279,6 +279,32 @@ export async function deleteProduct(req: AuthRequest, res: Response, next: NextF
 export async function reactivateProduct(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const productId = Number(req.params.id);
+    const product = await prisma.product.findUnique({ where: { id: productId } });
+    if (!product) throw ApiError.notFound('Producto no encontrado');
+    if (product.sellerId !== req.user!.id) throw ApiError.forbidden('No tienes permiso para reactivar este producto');
+
+    // Restaurar un borrado lógico no consume el límite reservado para renovaciones por vencimiento.
+    if (!product.isActive) {
+      const lastLifecycleAudit = await prisma.productAudit.findFirst({
+        where: { productId, action: { in: ['DELETED', 'DEACTIVATED', 'ACTIVATED', 'REACTIVATED'] } },
+        orderBy: { createdAt: 'desc' },
+        select: { action: true },
+      });
+      if (lastLifecycleAudit?.action === 'DELETED') {
+        await prisma.product.update({
+          where: { id: productId },
+          data: { isActive: true, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+        });
+        await recordAudit({
+          productId,
+          actorId: req.user!.id,
+          action: 'REACTIVATED',
+          note: 'Producto reactivado tras borrado lógico',
+        });
+        return ok(res, { message: 'Producto reactivado' });
+      }
+    }
+
     const { reactivateProduct: doReactivate } = await import('../services/expiration.service');
     const result = await doReactivate(productId, req.user!.id);
     await recordAudit({
@@ -338,7 +364,21 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
 
     const days30 = new Date(Date.now() - 30 * 86400000);
 
-    const [totalProducts, activeProducts, pendingProducts, totalSales, totalRevenue, recentOrders, salesRaw, ordersByStatus, unreadMessages, sellerInfo, customersServed, sellerCommunity] =
+    const [
+      totalProducts,
+      activeProducts,
+      pendingProducts,
+      totalSales,
+      totalRevenue,
+      recentOrders,
+      salesRaw,
+      completedReturnsRaw,
+      ordersByStatus,
+      unreadMessages,
+      sellerInfo,
+      customersServed,
+      sellerCommunity,
+    ] =
       await Promise.all([
         prisma.product.count({ where: { sellerId } }),
         prisma.product.count({ where: { sellerId, isActive: true, isApproved: true } }),
@@ -355,8 +395,16 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
           include: { buyer: { select: { firstName: true, lastName: true } }, items: { include: { product: { select: { name: true, images: { take: 1 } } } } } },
         }),
         prisma.order.findMany({
-          where: { sellerId, status: { not: 'CANCELLED' }, createdAt: { gte: days30 } },
+          where: { sellerId, status: { not: 'CANCELLED' }, paymentStatus: 'VERIFIED', createdAt: { gte: days30 } },
           select: { createdAt: true, total: true },
+        }),
+        prisma.returnRequest.findMany({
+          where: { sellerId, status: 'COMPLETED', order: { status: { not: 'CANCELLED' }, paymentStatus: 'VERIFIED' } },
+          select: {
+            updatedAt: true,
+            refundAmount: true,
+            orderItem: { select: { productId: true, quantity: true, unitPrice: true } },
+          },
         }),
         prisma.order.groupBy({ by: ['status'], where: { sellerId }, _count: true }),
         prisma.conversation
@@ -373,6 +421,15 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
         getSellerCommunityStatsData(sellerId),
       ]);
 
+    const completedReturns = completedReturnsRaw.map((returned) => ({
+      updatedAt: returned.updatedAt,
+      refundAmount: returned.refundAmount === null ? null : Number(returned.refundAmount),
+      productId: returned.orderItem.productId,
+      quantity: returned.orderItem.quantity,
+      unitPrice: Number(returned.orderItem.unitPrice),
+    }));
+    const totalRefunds = completedReturns.reduce((sum, returned) => sum + getCompletedReturnAmount(returned), 0);
+
     // Ventas por día (serie de 30 días con ceros)
     const salesByDay: { date: string; revenue: number; orders: number }[] = [];
     const byDay = new Map<string, { revenue: number; orders: number }>();
@@ -381,6 +438,13 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
       const cur = byDay.get(key) ?? { revenue: 0, orders: 0 };
       cur.revenue += Number(o.total);
       cur.orders += 1;
+      byDay.set(key, cur);
+    }
+    for (const returned of completedReturns) {
+      if (returned.updatedAt < days30) continue;
+      const key = returned.updatedAt.toISOString().slice(0, 10);
+      const cur = byDay.get(key) ?? { revenue: 0, orders: 0 };
+      cur.revenue -= getCompletedReturnAmount(returned);
       byDay.set(key, cur);
     }
     for (let i = 29; i >= 0; i--) {
@@ -392,35 +456,56 @@ export async function getSellerDashboard(req: AuthRequest, res: Response, next: 
     // Top productos del vendedor por unidades vendidas
     const topProductsRaw = await prisma.orderItem.groupBy({
       by: ['productId'],
-      where: { product: { sellerId } },
+      where: {
+        isGift: false,
+        product: { sellerId },
+        order: { status: { not: 'CANCELLED' }, paymentStatus: 'VERIFIED' },
+      },
       _sum: { quantity: true },
       orderBy: { _sum: { quantity: 'desc' } },
-      take: 5,
     });
+    const returnedUnitsByProduct = new Map<number, number>();
+    for (const returned of completedReturns) {
+      returnedUnitsByProduct.set(
+        returned.productId,
+        (returnedUnitsByProduct.get(returned.productId) ?? 0) + returned.quantity,
+      );
+    }
+    const topProductQuantities = topProductsRaw
+      .map((item) => ({
+        productId: item.productId,
+        totalSold: Math.max(0, (item._sum.quantity ?? 0) - (returnedUnitsByProduct.get(item.productId) ?? 0)),
+      }))
+      .filter((item) => item.totalSold > 0)
+      .sort((a, b) => b.totalSold - a.totalSold)
+      .slice(0, 5);
     const topProductsFound = await prisma.product.findMany({
-      where: { id: { in: topProductsRaw.map((t) => t.productId) } },
+      where: { id: { in: topProductQuantities.map((item) => item.productId) } },
       select: { id: true, name: true, price: true, stock: true, images: { take: 1, select: { url: true } } },
     });
-    const topProductsMap = new Map(topProductsFound.map((p) => [p.id, p]));
-    const topProducts = topProductsRaw
-      .map((t) => {
-        const p = topProductsMap.get(t.productId);
-        return p ? { ...p, totalSold: t._sum.quantity ?? 0 } : null;
-      })
-      .filter((p): p is NonNullable<typeof p> => p !== null);
+    const topProductsMap = new Map(topProductsFound.map((product) => [product.id, product]));
+    const topProducts = topProductQuantities.flatMap((item) => {
+      const product = topProductsMap.get(item.productId);
+      return product ? [{ ...product, totalSold: item.totalSold }] : [];
+    });
 
     // Ventas de la semana y mes para comparación
     const weekStart = new Date(Date.now() - 7 * 86400000);
     const monthStart = new Date(Date.now() - 30 * 86400000);
-    const revenueWeek = salesRaw.filter((o) => o.createdAt >= weekStart).reduce((acc, o) => acc + Number(o.total), 0);
-    const revenueMonth = salesRaw.filter((o) => o.createdAt >= monthStart).reduce((acc, o) => acc + Number(o.total), 0);
+    const refundSince = (date: Date) =>
+      completedReturns
+        .filter((returned) => returned.updatedAt >= date)
+        .reduce((sum, returned) => sum + getCompletedReturnAmount(returned), 0);
+    const revenueWeek = salesRaw.filter((o) => o.createdAt >= weekStart).reduce((acc, o) => acc + Number(o.total), 0) - refundSince(weekStart);
+    const revenueMonth = salesRaw.filter((o) => o.createdAt >= monthStart).reduce((acc, o) => acc + Number(o.total), 0) - refundSince(monthStart);
 
     return ok(res, {
       totalProducts,
       activeProducts,
       pendingProducts,
       totalSales,
-      totalRevenue: totalRevenue._sum.total ?? 0,
+      totalRevenue: Number(totalRevenue._sum.total ?? 0) - totalRefunds,
+      totalRefunds,
       revenueWeek,
       revenueMonth,
       recentOrders,

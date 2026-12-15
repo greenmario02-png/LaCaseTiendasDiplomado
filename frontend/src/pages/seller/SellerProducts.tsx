@@ -25,11 +25,13 @@ import {
   ListItemText,
   ListItemButton,
   Divider,
+  Button,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ReplayIcon from '@mui/icons-material/Replay';
 import HistoryIcon from '@mui/icons-material/History';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import PrintIcon from '@mui/icons-material/Print';
@@ -66,6 +68,8 @@ export default function SellerProducts() {
   const [copyResults, setCopyResults] = useState<any[]>([]);
   const [copyLoading, setCopyLoading] = useState(false);
   const [copyingId, setCopyingId] = useState<number | null>(null);
+  const [productAction, setProductAction] = useState<{ type: 'delete' | 'reactivate'; id: number; name: string } | null>(null);
+  const [productActionLoading, setProductActionLoading] = useState(false);
 
   const load = (p = 1) => {
     api.get('/seller/products', { params: { page: p, limit: 20 } }).then((res) => {
@@ -78,14 +82,23 @@ export default function SellerProducts() {
     load(page);
   }, [page]);
 
-  const remove = async (id: number) => {
-    if (!confirm(t('seller.products.confirmDelete'))) return;
+  const confirmProductAction = async () => {
+    if (!productAction) return;
+    setProductActionLoading(true);
     try {
-      await api.delete(`/seller/products/${id}`);
-      toast.success(t('seller.products.toast.deleted'));
+      if (productAction.type === 'delete') {
+        await api.delete(`/seller/products/${productAction.id}`);
+        toast.success(t('seller.products.toast.deleted'));
+      } else {
+        await api.post(`/seller/products/${productAction.id}/reactivate`);
+        toast.success(t('seller.products.toast.reactivated'));
+      }
+      setProductAction(null);
       load(page);
     } catch (err) {
       toast.error(getErrorMessage(err));
+    } finally {
+      setProductActionLoading(false);
     }
   };
 
@@ -193,12 +206,12 @@ export default function SellerProducts() {
                   <Chip label={p.stock} size="small" color={p.stock <= 5 ? 'warning' : p.stock === 0 ? 'error' : 'success'} />
                 </TableCell>
                 <TableCell align="center">
-                  {p.isApproved ? (
-                    <Chip label={t('seller.products.status.approved')} size="small" color="success" />
-                  ) : p.isActive ? (
-                    <Chip label={t('seller.products.status.pending')} size="small" color="warning" />
-                  ) : (
+                  {!p.isActive ? (
                     <Chip label={t('seller.products.status.deleted')} size="small" color="default" />
+                  ) : p.isApproved ? (
+                    <Chip label={t('seller.products.status.active')} size="small" color="success" />
+                  ) : (
+                    <Chip label={t('seller.products.status.activePending')} size="small" color="warning" />
                   )}
                 </TableCell>
                 <TableCell align="center">
@@ -210,9 +223,15 @@ export default function SellerProducts() {
                       <IconButton color="info" onClick={() => openHistory(p.id, p.name)} title={t('seller.products.history.tooltip')}>
                         <HistoryIcon fontSize="small" />
                       </IconButton>
-                      <IconButton color="error" onClick={() => remove(p.id)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
+                      {!p.isActive ? (
+                        <IconButton color="success" onClick={() => setProductAction({ type: 'reactivate', id: p.id, name: p.name })} title={t('seller.products.actions.reactivate')} aria-label={t('seller.products.actions.reactivate')}>
+                          <ReplayIcon fontSize="small" />
+                        </IconButton>
+                      ) : (
+                        <IconButton color="error" onClick={() => setProductAction({ type: 'delete', id: p.id, name: p.name })} title={t('seller.products.actions.delete')} aria-label={t('seller.products.actions.delete')}>
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      )}
                     </>
                   )}
                 </TableCell>
@@ -223,6 +242,46 @@ export default function SellerProducts() {
       </TableContainer>
       {products.length === 0 && <EmptyState message={t('seller.products.emptyState')} />}
       </SurfaceCard>
+
+      <Dialog
+        open={Boolean(productAction)}
+        onClose={() => !productActionLoading && setProductAction(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>
+          {productAction?.type === 'delete'
+            ? t('seller.products.confirmDeleteTitle')
+            : t('seller.products.confirmReactivateTitle')}
+        </DialogTitle>
+        <DialogContent>
+          <Typography>
+            {productAction?.type === 'delete'
+              ? t('seller.products.confirmDeleteMessage', { name: productAction.name })
+              : t('seller.products.confirmReactivateMessage', { name: productAction?.name })}
+          </Typography>
+          {productAction?.type === 'delete' && (
+            <Typography variant="body2" color="text.secondary" mt={1.5}>
+              {t('seller.products.confirmDeleteHistory')}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setProductAction(null)} disabled={productActionLoading}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="contained"
+            color={productAction?.type === 'delete' ? 'error' : 'success'}
+            onClick={confirmProductAction}
+            disabled={productActionLoading}
+          >
+            {productAction?.type === 'delete'
+              ? t('seller.products.actions.delete')
+              : t('seller.products.actions.reactivate')}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {meta?.totalPages > 1 && (
         <Box display="flex" justifyContent="center" mt={3}>

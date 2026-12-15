@@ -14,6 +14,19 @@ export interface OrderItemForRanking {
   unitPrice: number;
 }
 
+export interface CompletedReturnForReport {
+  updatedAt: Date;
+  refundAmount: number | null;
+  productId: number;
+  quantity: number;
+  unitPrice: number;
+  orderCreatedAt: Date;
+}
+
+export function getCompletedReturnAmount(returned: Pick<CompletedReturnForReport, 'refundAmount' | 'quantity' | 'unitPrice'>) {
+  return returned.refundAmount ?? returned.quantity * returned.unitPrice;
+}
+
 export interface ProductForStock {
   id: number;
   name: string;
@@ -23,7 +36,7 @@ export interface ProductForStock {
 const LOW_STOCK_THRESHOLD = 5;
 
 /** Ingresos verificados (no cancelados, pago VERIFIED) agrupados por día dentro de [start, end]. */
-export function groupRevenueByDay(orders: OrderForRevenue[], start: Date, end: Date) {
+export function groupRevenueByDay(orders: OrderForRevenue[], start: Date, end: Date, returns: CompletedReturnForReport[] = []) {
   const byDay = new Map<string, { revenue: number; orders: number }>();
   for (const o of orders) {
     if (o.status === 'CANCELLED' || o.paymentStatus !== 'VERIFIED') continue;
@@ -31,6 +44,12 @@ export function groupRevenueByDay(orders: OrderForRevenue[], start: Date, end: D
     const cur = byDay.get(key) ?? { revenue: 0, orders: 0 };
     cur.revenue += o.total;
     cur.orders += 1;
+    byDay.set(key, cur);
+  }
+  for (const returned of returns) {
+    const key = returned.updatedAt.toISOString().slice(0, 10);
+    const cur = byDay.get(key) ?? { revenue: 0, orders: 0 };
+    cur.revenue -= getCompletedReturnAmount(returned);
     byDay.set(key, cur);
   }
   const days: { date: string; revenue: number; orders: number }[] = [];
@@ -46,8 +65,9 @@ export function groupRevenueByDay(orders: OrderForRevenue[], start: Date, end: D
 }
 
 /** Total de ingresos verificados (no cancelados, pago VERIFIED) del rango. */
-export function computeTotalRevenue(orders: OrderForRevenue[]): number {
-  return orders.reduce((sum, o) => (o.status !== 'CANCELLED' && o.paymentStatus === 'VERIFIED' ? sum + o.total : sum), 0);
+export function computeTotalRevenue(orders: OrderForRevenue[], returns: CompletedReturnForReport[] = []): number {
+  const gross = orders.reduce((sum, o) => (o.status !== 'CANCELLED' && o.paymentStatus === 'VERIFIED' ? sum + o.total : sum), 0);
+  return gross - returns.reduce((sum, returned) => sum + getCompletedReturnAmount(returned), 0);
 }
 
 /** Cantidad de pedidos del rango agrupados por estado (incluye cancelados: es un conteo, no ingresos). */
@@ -58,7 +78,7 @@ export function countOrdersByStatus(orders: { status: string }[]) {
 }
 
 /** Productos más vendidos por unidades, con sus ingresos, ordenados de mayor a menor. */
-export function rankTopProducts(items: OrderItemForRanking[], limit = 10) {
+export function rankTopProducts(items: OrderItemForRanking[], limit = 10, returns: CompletedReturnForReport[] = []) {
   const byProduct = new Map<number, { productId: number; name: string; quantitySold: number; revenue: number }>();
   for (const it of items) {
     const cur = byProduct.get(it.productId) ?? { productId: it.productId, name: it.name, quantitySold: 0, revenue: 0 };
@@ -66,7 +86,16 @@ export function rankTopProducts(items: OrderItemForRanking[], limit = 10) {
     cur.revenue += it.quantity * it.unitPrice;
     byProduct.set(it.productId, cur);
   }
+  for (const returned of returns) {
+    const cur = byProduct.get(returned.productId);
+    if (!cur) continue;
+    const returnedQuantity = Math.min(cur.quantitySold, returned.quantity);
+    const returnedRevenue = Math.min(cur.revenue, getCompletedReturnAmount(returned));
+    cur.quantitySold -= returnedQuantity;
+    cur.revenue -= returnedRevenue;
+  }
   return Array.from(byProduct.values())
+    .filter((product) => product.quantitySold > 0)
     .sort((a, b) => b.quantitySold - a.quantitySold)
     .slice(0, limit);
 }
@@ -80,6 +109,7 @@ export interface SellerReportsResult {
   range: { startDate: string; endDate: string };
   revenueByDay: { date: string; revenue: number; orders: number }[];
   totalRevenue: number;
+  totalRefunds: number;
   ordersByStatus: { status: string; count: number }[];
   topProducts: { productId: number; name: string; quantitySold: number; revenue: number }[];
   stock: { id: number; name: string; stock: number; lowStock: boolean }[];
@@ -89,13 +119,16 @@ export interface SellerReportsResult {
 export async function getSellerReportsData(sellerId: number, startDate: Date, endDate: Date): Promise<SellerReportsResult> {
   const rangeEnd = new Date(endDate.getTime() + 24 * 60 * 60 * 1000 - 1); // fin de día inclusivo
 
-  const [orders, orderItemsRaw, products] = await Promise.all([
+  const [orders, orderItemsRaw, products, completedReturnsRaw] = await Promise.all([
     prisma.order.findMany({
       where: { sellerId, createdAt: { gte: startDate, lte: rangeEnd } },
       select: { createdAt: true, total: true, status: true, paymentStatus: true },
     }),
     prisma.orderItem.findMany({
-      where: { order: { sellerId, createdAt: { gte: startDate, lte: rangeEnd }, status: { not: 'CANCELLED' } } },
+      where: {
+        isGift: false,
+        order: { sellerId, createdAt: { gte: startDate, lte: rangeEnd }, status: { not: 'CANCELLED' }, paymentStatus: 'VERIFIED' },
+      },
       select: { productId: true, quantity: true, unitPrice: true, product: { select: { name: true } } },
     }),
     prisma.product.findMany({
@@ -103,7 +136,34 @@ export async function getSellerReportsData(sellerId: number, startDate: Date, en
       select: { id: true, name: true, stock: true },
       orderBy: { stock: 'asc' },
     }),
+    prisma.returnRequest.findMany({
+      where: {
+        sellerId,
+        status: 'COMPLETED',
+        order: { status: { not: 'CANCELLED' }, paymentStatus: 'VERIFIED' },
+      },
+      select: {
+        updatedAt: true,
+        refundAmount: true,
+        orderItem: {
+          select: { productId: true, quantity: true, unitPrice: true, order: { select: { createdAt: true } } },
+        },
+      },
+    }),
   ]);
+
+  const completedReturns: CompletedReturnForReport[] = completedReturnsRaw.map((returned) => ({
+    updatedAt: returned.updatedAt,
+    refundAmount: returned.refundAmount === null ? null : Number(returned.refundAmount),
+    productId: returned.orderItem.productId,
+    quantity: returned.orderItem.quantity,
+    unitPrice: Number(returned.orderItem.unitPrice),
+    orderCreatedAt: returned.orderItem.order.createdAt,
+  }));
+  const returnsInRange = completedReturns.filter((returned) => returned.updatedAt >= startDate && returned.updatedAt <= rangeEnd);
+  const returnsForSalesInRange = completedReturns.filter(
+    (returned) => returned.orderCreatedAt >= startDate && returned.orderCreatedAt <= rangeEnd,
+  );
 
   const ordersForRevenue: OrderForRevenue[] = orders.map((o) => ({
     createdAt: o.createdAt,
@@ -120,10 +180,11 @@ export async function getSellerReportsData(sellerId: number, startDate: Date, en
 
   return {
     range: { startDate: startDate.toISOString().slice(0, 10), endDate: endDate.toISOString().slice(0, 10) },
-    revenueByDay: groupRevenueByDay(ordersForRevenue, startDate, endDate),
-    totalRevenue: computeTotalRevenue(ordersForRevenue),
+    revenueByDay: groupRevenueByDay(ordersForRevenue, startDate, endDate, returnsInRange),
+    totalRevenue: computeTotalRevenue(ordersForRevenue, returnsInRange),
+    totalRefunds: returnsInRange.reduce((sum, returned) => sum + getCompletedReturnAmount(returned), 0),
     ordersByStatus: countOrdersByStatus(orders),
-    topProducts: rankTopProducts(itemsForRanking),
+    topProducts: rankTopProducts(itemsForRanking, 10, returnsForSalesInRange),
     stock: flagLowStock(products),
   };
 }
