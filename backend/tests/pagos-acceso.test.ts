@@ -3,6 +3,7 @@ import path from 'path';
 import zlib from 'zlib';
 
 import request from 'supertest';
+import QRCode from 'qrcode';
 
 import { app } from './helpers';
 import { prisma } from '../src/config/database';
@@ -89,6 +90,25 @@ function realPng(textChunk?: string): Buffer {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
+/** QR real y escaneable (cadena tipo "QR bancario": texto plano, nunca una URL). Para savePaymentQr, que ahora exige
+ * contenido decodificable y rechaza enlaces (ver qrLooksLikeRedirect). */
+async function realQrPng(text = '00020101021126580014BR.GOV.BCB.PIX'): Promise<Buffer> {
+  return QRCode.toBuffer(text, { type: 'png', width: 300, margin: 2 });
+}
+
+/** Inserta un chunk tEXt (datos sensibles de prueba) justo después de IHDR, para probar que se elimine al limpiar. */
+function pngInsertTextChunk(png: Buffer, textChunk: string): Buffer {
+  const sig = png.subarray(0, 8);
+  let i = 8;
+  const before: Buffer[] = [sig];
+  // Copia IHDR tal cual (siempre el primer chunk) y el resto sin tocar.
+  const ihdrLen = png.readUInt32BE(i);
+  const ihdrEnd = i + 12 + ihdrLen;
+  before.push(png.subarray(i, ihdrEnd));
+  const rest = png.subarray(ihdrEnd);
+  return Buffer.concat([...before, chunk('tEXt', Buffer.from(textChunk, 'latin1')), rest]);
+}
+
 /** JPEG mínimo con un segmento APP1 (EXIF) que debe eliminarse. */
 function jpegWithExif(): Buffer {
   const exif = Buffer.from('Exif\0\0GPS-SECRETO-456', 'latin1');
@@ -175,9 +195,9 @@ describe('Firma y metadatos de imágenes (utilidad)', () => {
 });
 
 describe('POST /api/payout-account/qr-image', () => {
-  it('sube un PNG, lo renombra al azar con el id del dueño y le quita los metadatos', async () => {
+  it('sube un PNG con un QR real, lo renombra al azar con el id del dueño y le quita los metadatos', async () => {
     const u = await mkUser('SELLER');
-    const r = await uploadQr(u, realPng('Comment\0GPS-SECRETO-123'), 'mi qr <script>.png');
+    const r = await uploadQr(u, pngInsertTextChunk(await realQrPng(), 'Comment\0GPS-SECRETO-123'), 'mi qr <script>.png');
     expect(r.status).toBe(201);
     expect(r.body.data.url).toMatch(new RegExp(`^/uploads/payment-qr/q${u.id}-[a-f0-9]{32}\\.png$`));
     const onDisk = fs.readFileSync(path.join(QR_DIR, path.basename(r.body.data.url)));
@@ -197,28 +217,53 @@ describe('POST /api/payout-account/qr-image', () => {
     expect(tooBig.body.error.code).toBe('IMAGE_TOO_LARGE');
   });
 
+  it('rechaza una imagen válida que no tiene ningún QR dentro', async () => {
+    const u = await mkUser('SELLER');
+    const r = await uploadQr(u, realPng());
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('QR_NOT_DETECTED');
+  });
+
+  it('rechaza un QR que decodifica a una URL o a un acortador (posible phishing), y acepta uno con datos de pago', async () => {
+    const u = await mkUser('SELLER');
+    const https = await uploadQr(u, await realQrPng('https://banco-falso.example/pagar?monto=100'));
+    expect(https.status).toBe(400);
+    expect(https.body.error.code).toBe('QR_LOOKS_LIKE_LINK');
+    const shortener = await uploadQr(u, await realQrPng('bit.ly/pagoFalso'));
+    expect(shortener.status).toBe(400);
+    expect(shortener.body.error.code).toBe('QR_LOOKS_LIKE_LINK');
+    const scheme = await uploadQr(u, await realQrPng('intent://pagar#Intent;scheme=qr;end'));
+    expect(scheme.status).toBe(400);
+    expect(scheme.body.error.code).toBe('QR_LOOKS_LIKE_LINK');
+    const ok = await uploadQr(u, await realQrPng('00020101021126580014BR.GOV.BCB.PIX'));
+    expect(ok.status).toBe(201);
+  });
+
   it('exige sesión y ser administrador de una tienda', async () => {
-    const r = await request(app).post('/api/payout-account/qr-image').attach('image', realPng(), { filename: 'a.png', contentType: 'image/png' });
+    const png = await realQrPng();
+    const r = await request(app).post('/api/payout-account/qr-image').attach('image', png, { filename: 'a.png', contentType: 'image/png' });
     expect(r.status).toBe(401);
     const buyer = await mkUser('CUSTOMER');
-    expect((await uploadQr(buyer, realPng())).status).toBe(403);
+    expect((await uploadQr(buyer, png)).status).toBe(403);
     const employee = await mkUser('SELLER', { storeRole: 'EMPLOYEE' });
-    expect((await uploadQr(employee, realPng())).status).toBe(403);
+    expect((await uploadQr(employee, png)).status).toBe(403);
   });
 });
 
-describe('QR de cobro en la tienda (validación directa, sin aprobación)', () => {
-  it('rechaza una URL externa como QR (400) y no la guarda', async () => {
+describe('QR de cobro en la tienda (queda pendiente hasta que un admin lo aprueba)', () => {
+  it('rechaza una URL externa como QR (400) y no la deja ni pendiente', async () => {
     const u = await mkUser('SELLER', { paymentQrUrl: null });
     const r = await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: 'https://evil.example/qr.png' });
     expect(r.status).toBe(400);
     expect(r.body.error.code).toBe('PAYMENT_QR_UPLOAD_REQUIRED');
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).paymentQrUrl).toBeNull();
+    const saved = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+    expect(saved.paymentQrUrl).toBeNull();
+    expect(saved.pendingPaymentQrUrl).toBeNull();
   });
 
   it('rechaza el QR subido por OTRO usuario y uno inexistente', async () => {
     const other = await mkUser('SELLER');
-    const up = await uploadQr(other, realPng());
+    const up = await uploadQr(other, await realQrPng());
     const u = await mkUser('SELLER');
     const r = await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: up.body.data.url });
     expect(r.status).toBe(400);
@@ -226,19 +271,62 @@ describe('QR de cobro en la tienda (validación directa, sin aprobación)', () =
     expect(ghost.status).toBe(400);
   });
 
-  it('guarda el QR propio, avisa al dueño y permite quitarlo', async () => {
+  it('un QR nuevo queda pendiente (no se publica solo), avisa al dueño, y un admin puede aprobarlo o rechazarlo', async () => {
     const u = await mkUser('SELLER', { paymentQrUrl: null });
-    const up = await uploadQr(u, realPng());
+    const up = await uploadQr(u, await realQrPng());
     const r = await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: up.body.data.url });
     expect(r.status).toBe(200);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).paymentQrUrl).toBe(up.body.data.url);
-    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro actualizado' } })).toBe(1);
+    let saved = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+    expect(saved.paymentQrUrl).toBeNull(); // todavía no es público
+    expect(saved.pendingPaymentQrUrl).toBe(up.body.data.url);
+    expect(saved.pendingPaymentQrText).toBeTruthy();
+    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro enviado a revisión' } })).toBe(1);
+
+    const admin = await mkUser('ADMIN');
+    const list = await request(app).get('/api/admin/payment-qr-changes').set('Authorization', tk(admin));
+    expect(list.status).toBe(200);
+    expect(list.body.data.map((x: any) => x.id)).toContain(u.id);
+
+    const approve = await request(app).put(`/api/admin/payment-qr-changes/${u.id}`).set('Authorization', tk(admin)).send({ decision: 'APPROVE' });
+    expect(approve.status).toBe(200);
+    saved = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+    expect(saved.paymentQrUrl).toBe(up.body.data.url); // ahora sí es público
+    expect(saved.pendingPaymentQrUrl).toBeNull();
+    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro aprobado' } })).toBe(1);
+
+    // Un segundo cambio, rechazado: el QR aprobado anteriormente se mantiene.
+    const up2 = await uploadQr(u, await realQrPng('00020101021126580014BR.GOV.BCB.PIX2'));
+    await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: up2.body.data.url });
+    const reject = await request(app).put(`/api/admin/payment-qr-changes/${u.id}`).set('Authorization', tk(admin)).send({ decision: 'REJECT' });
+    expect(reject.status).toBe(200);
+    saved = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+    expect(saved.paymentQrUrl).toBe(up.body.data.url); // sigue el primero, aprobado
+    expect(saved.pendingPaymentQrUrl).toBeNull();
+    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro rechazado' } })).toBe(1);
+  });
+
+  it('quitar el QR (enviar null) es instantáneo: no requiere aprobación', async () => {
+    const u = await mkUser('SELLER', { paymentQrUrl: null });
+    const up = await uploadQr(u, await realQrPng());
+    await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: up.body.data.url });
+    const admin = await mkUser('ADMIN');
+    await request(app).put(`/api/admin/payment-qr-changes/${u.id}`).set('Authorization', tk(admin)).send({ decision: 'APPROVE' });
     // Reenviar el mismo valor no cuenta como cambio
     await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: up.body.data.url });
-    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro actualizado' } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro enviado a revisión' } })).toBe(1);
     const del = await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: null });
     expect(del.status).toBe(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).paymentQrUrl).toBeNull();
+    expect(await prisma.notification.count({ where: { userId: u.id, title: 'QR de cobro eliminado' } })).toBe(1);
+  });
+
+  it('un no-admin no puede revisar cambios de QR pendientes', async () => {
+    const u = await mkUser('SELLER', { paymentQrUrl: null });
+    const up = await uploadQr(u, await realQrPng());
+    await request(app).put('/api/seller/profile').set('Authorization', tk(u)).send({ paymentQrUrl: up.body.data.url });
+    const seller = await mkUser('SELLER');
+    expect((await request(app).get('/api/admin/payment-qr-changes').set('Authorization', tk(seller))).status).toBe(403);
+    expect((await request(app).put(`/api/admin/payment-qr-changes/${u.id}`).set('Authorization', tk(seller)).send({ decision: 'APPROVE' })).status).toBe(403);
   });
 
   it('rechaza logos por URL externa; acepta imágenes subidas y un valor heredado sin cambios', async () => {
@@ -271,8 +359,10 @@ describe('QR de cobro en la tienda (validación directa, sin aprobación)', () =
 describe('GET /api/stores/:id/payment-info', () => {
   async function storeWithAccount() {
     const s = await mkUser('SELLER', { firstName: 'Luis', lastName: 'Mamani Cruz' });
-    const up = await uploadQr(s, realPng());
+    const up = await uploadQr(s, await realQrPng());
     await request(app).put('/api/seller/profile').set('Authorization', tk(s)).send({ paymentQrUrl: up.body.data.url });
+    // Un QR nuevo queda pendiente de aprobación; para este describe (payment-info) se simula ya aprobado.
+    await prisma.user.update({ where: { id: s.id }, data: { paymentQrUrl: up.body.data.url, pendingPaymentQrUrl: null } });
     await prisma.payoutAccount.create({ data: { sellerId: s.id, method: 'BANK', accountHolder: 'Luis Mamani Cruz', accountNumber: '4455667788', bankName: 'Banco Union' } });
     const p = await mkProduct(s.id, 80);
     return { s, p, qr: up.body.data.url as string };

@@ -35,6 +35,8 @@ router.get('/calendar-events', asyncHandler(calendarController.adminCalendarEven
 router.get('/sales-today', asyncHandler(calendarController.adminSalesToday));
 router.get('/sellers/verification', asyncHandler(adminController.verificationRequests));
 router.get('/sellers/pending', asyncHandler(adminController.pendingSellers));
+router.get('/payment-qr-changes', asyncHandler(adminController.pendingPaymentQrChanges));
+router.put('/payment-qr-changes/:id', asyncHandler(adminController.reviewPaymentQrChange));
 router.get('/copies/alerts', asyncHandler(adminController.copyAlerts));
 router.get('/sellers/:id', asyncHandler(adminController.sellerDetail));
 router.put('/sellers/:id/pause', asyncHandler(adminController.pauseSeller));

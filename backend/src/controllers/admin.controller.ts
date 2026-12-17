@@ -514,6 +514,73 @@ export async function userDetail(req: AuthRequest, res: Response, next: NextFunc
   }
 }
 
+/** QR de cobro pendientes de aprobación (ver updateSellerProfile en seller.controller.ts). */
+export async function pendingPaymentQrChanges(_req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const sellers = await prisma.user.findMany({
+      where: { pendingPaymentQrUrl: { not: null } },
+      orderBy: { pendingPaymentQrRequestedAt: 'asc' },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        storeName: true,
+        paymentQrUrl: true,
+        pendingPaymentQrUrl: true,
+        pendingPaymentQrText: true,
+        pendingPaymentQrRequestedAt: true,
+      },
+    });
+    return ok(res, sellers);
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** Aprueba o rechaza el QR de cobro pendiente de un vendedor. */
+export async function reviewPaymentQrChange(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const userId = Number(req.params.id);
+    const { decision, note } = req.body as { decision?: string; note?: string };
+    if (decision !== 'APPROVE' && decision !== 'REJECT') throw ApiError.badRequest('decision debe ser APPROVE o REJECT');
+
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { pendingPaymentQrUrl: true } });
+    if (!user?.pendingPaymentQrUrl) throw ApiError.notFound('Este vendedor no tiene un QR de cobro pendiente');
+
+    const approved = decision === 'APPROVE';
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        paymentQrUrl: approved ? user.pendingPaymentQrUrl : undefined,
+        pendingPaymentQrUrl: null,
+        pendingPaymentQrText: null,
+        pendingPaymentQrRequestedAt: null,
+      },
+      select: { id: true, paymentQrUrl: true },
+    });
+
+    try {
+      await createNotification({
+        userId,
+        type: 'SYSTEM',
+        title: approved ? 'QR de cobro aprobado' : 'QR de cobro rechazado',
+        message: approved
+          ? 'Tu nuevo QR de cobro fue aprobado: ya lo ven tus compradores.'
+          : `Tu QR de cobro fue rechazado${note ? `: ${note}` : '.'} Puedes subir uno nuevo desde "Mi tienda".`,
+        refType: 'seller',
+        refId: userId,
+      });
+    } catch {
+      /* el aviso no debe impedir guardar */
+    }
+
+    return ok(res, updated);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function pendingSellers(_req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const sellers = await prisma.user.findMany({

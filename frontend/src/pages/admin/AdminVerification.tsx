@@ -6,9 +6,21 @@ import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
-import { api, getErrorMessage } from '../../services/api';
+import { api, getErrorMessage, resolveImageUrl } from '../../services/api';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+
+interface PendingQrChange {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  storeName: string;
+  paymentQrUrl: string | null;
+  pendingPaymentQrUrl: string;
+  pendingPaymentQrText: string | null;
+  pendingPaymentQrRequestedAt: string;
+}
 
 interface VerificationSeller {
   id: number;
@@ -32,6 +44,8 @@ export default function AdminVerification() {
   const { t } = useTranslation();
   const [sellers, setSellers] = useState<VerificationSeller[]>([]);
   const [loading, setLoading] = useState(true);
+  const [qrChanges, setQrChanges] = useState<PendingQrChange[]>([]);
+  const [qrLoading, setQrLoading] = useState(true);
 
   const load = () => {
     setLoading(true);
@@ -42,7 +56,27 @@ export default function AdminVerification() {
       .finally(() => setLoading(false));
   };
 
+  const loadQrChanges = () => {
+    setQrLoading(true);
+    api
+      .get('/admin/payment-qr-changes')
+      .then((r) => setQrChanges(r.data.data ?? []))
+      .catch(() => setQrChanges([]))
+      .finally(() => setQrLoading(false));
+  };
+
   useEffect(load, []);
+  useEffect(loadQrChanges, []);
+
+  const reviewQr = async (id: number, decision: 'APPROVE' | 'REJECT') => {
+    try {
+      await api.put(`/admin/payment-qr-changes/${id}`, { decision });
+      toast.success(decision === 'APPROVE' ? t('admin.verification.qr.toastApproved') : t('admin.verification.qr.toastRejected'));
+      loadQrChanges();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
 
   const decide = async (id: number, isVerified: boolean) => {
     try {
@@ -185,6 +219,46 @@ export default function AdminVerification() {
     </Paper>
   );
 
+  const renderQrCard = (q: PendingQrChange) => (
+    <Paper key={q.id} sx={{ p: 2.5, mb: 2 }}>
+      <Box display="flex" gap={2} alignItems="flex-start" flexWrap="wrap">
+        <Box
+          component="img"
+          src={resolveImageUrl(q.pendingPaymentQrUrl)}
+          alt={t('admin.verification.qr.previewAlt')}
+          sx={{ width: 120, height: 120, objectFit: 'contain', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
+        />
+        <Box flex={1} minWidth={200}>
+          <Typography variant="subtitle1" fontWeight={700}>
+            {q.storeName}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" display="block">
+            {q.firstName} {q.lastName} · {q.email}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+            {t('admin.verification.qr.requestedAt', { date: new Date(q.pendingPaymentQrRequestedAt).toLocaleString('es-BO') })}
+          </Typography>
+          <Typography variant="body2" sx={{ wordBreak: 'break-all', fontFamily: 'monospace', bgcolor: 'action.hover', p: 1, borderRadius: 1 }}>
+            {q.pendingPaymentQrText || t('admin.verification.qr.textUnavailable')}
+          </Typography>
+          {q.paymentQrUrl && (
+            <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+              {t('admin.verification.qr.hadPreviousQr')}
+            </Typography>
+          )}
+          <Stack direction="row" spacing={1} mt={1.5}>
+            <PrimaryButton size="small" color="success" startIcon={<CheckCircleIcon />} onClick={() => reviewQr(q.id, 'APPROVE')}>
+              {t('admin.verification.qr.approve')}
+            </PrimaryButton>
+            <SecondaryButton size="small" color="error" startIcon={<CancelIcon />} onClick={() => reviewQr(q.id, 'REJECT')}>
+              {t('admin.verification.qr.reject')}
+            </SecondaryButton>
+          </Stack>
+        </Box>
+      </Box>
+    </Paper>
+  );
+
   return (
     <Box>
       <Box display="flex" alignItems="center" gap={1} mb={1}>
@@ -193,6 +267,19 @@ export default function AdminVerification() {
           {t('admin.verification.title')}
         </Typography>
       </Box>
+
+      <Typography variant="h6" fontWeight={700} mb={2}>
+        {t('admin.verification.qr.section', { count: qrChanges.length })}
+      </Typography>
+      {qrLoading ? (
+        <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mb: 3 }} />
+      ) : qrChanges.length === 0 ? (
+        <Paper sx={{ p: 3, textAlign: 'center', mb: 3 }}>
+          <Typography color="text.secondary">{t('admin.verification.qr.empty')}</Typography>
+        </Paper>
+      ) : (
+        <Box mb={3}>{qrChanges.map(renderQrCard)}</Box>
+      )}
       <Alert severity="info" sx={{ mb: 3 }}>
         {t('admin.verification.infoBanner')}
       </Alert>

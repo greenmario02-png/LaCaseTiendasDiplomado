@@ -1218,6 +1218,18 @@
       "noPending": "No hay solicitudes pendientes de verificación.",
       "noVerified": "Aún no hay tiendas verificadas.",
       "pendingSection": "Solicitudes por revisar ({{count}})",
+      "qr": {
+        "approve": "Aprobar QR",
+        "empty": "No hay QR de cobro pendientes de aprobación.",
+        "hadPreviousQr": "Esta tienda ya tenía un QR aprobado; seguirá siendo el que vean los compradores hasta que apruebes este.",
+        "previewAlt": "QR de cobro pendiente de aprobación",
+        "reject": "Rechazar QR",
+        "requestedAt": "Enviado el {{date}}",
+        "section": "QR de cobro pendientes ({{count}})",
+        "textUnavailable": "No se pudo volver a leer el contenido del QR (solo informativo: ya se validó al subirlo).",
+        "toastApproved": "QR aprobado: ya lo ven los compradores",
+        "toastRejected": "QR rechazado"
+      },
       "reject": "Rechazar",
       "revokeBadge": "Revocar sello",
       "sellerMeta": "{{firstName}} {{lastName}} · {{email}} · desde {{date}}",

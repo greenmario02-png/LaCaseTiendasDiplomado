@@ -379,6 +379,11 @@ export default function SellerSettings() {
               {t('seller.settings.shippingLocationInfo')}
             </Alert>
             <Box mb={2}>
+              {(user as any)?.pendingPaymentQrUrl && (
+                <Alert severity="info" sx={{ mb: 1 }}>
+                  {pt('qr.pendingReview')}
+                </Alert>
+              )}
               <ImageUploadField
                 label={pt('qr.title')}
                 help={`${pt('qr.help')} ${pt('qr.saveHint')}`}

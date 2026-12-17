@@ -74,6 +74,7 @@ const es = {
     saveHint: 'Guarda la configuración para publicar el QR nuevo.',
     inSettings: 'El QR de cobro se sube en «Configuración de la tienda».',
     goToSettings: 'Ir a Configuración',
+    pendingReview: 'Tienes un QR nuevo pendiente de revisión. Mientras un admin lo aprueba, tus compradores siguen viendo el QR anterior.',
   },
   image: {
     upload: 'Subir imagen',

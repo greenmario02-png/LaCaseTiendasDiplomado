@@ -101,6 +101,10 @@ locationVerified   Boolean   @default(false)
 storeNameChangedAt     DateTime?
 storeLocationChangedAt DateTime?
 paymentQrUrl       String?
+/// Cambio de QR de cobro en espera de aprobación de un admin (nunca se aplica solo). Ver `paymentQr.service.ts`.
+pendingPaymentQrUrl         String?
+pendingPaymentQrText        String?
+pendingPaymentQrRequestedAt DateTime?
 youtubeUrl         String?
 tiktokUrl          String?
 instagramUrl       String?

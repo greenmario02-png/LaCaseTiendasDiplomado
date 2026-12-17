@@ -7,7 +7,7 @@ import { ApiError } from '../utils/errors';
 import { ok, created } from '../utils/response';
 import { recordAudit } from './audit.controller';
 import { isInternalImagePath } from '../utils/imageSafety';
-import { assertOwnPaymentQr } from '../services/paymentQr.service';
+import { assertOwnPaymentQr, rereadPaymentQrText } from '../services/paymentQr.service';
 import { createNotification } from '../services/notification.service';
 import { getCompletedReturnAmount, getSellerReportsData } from '../services/sellerReports.service';
 import { getSellerCommunityStatsData } from '../services/communityStats.service';
@@ -600,13 +600,23 @@ export async function updateSellerProfile(req: AuthRequest, res: Response, next:
     if (!current) throw ApiError.notFound('Usuario no encontrado');
 
     const data: Prisma.UserUpdateInput = {};
+    // Un QR nuevo nunca se aplica solo: queda pendiente hasta que un admin lo apruebe (ver abajo).
+    let pendingQrUrl: string | undefined;
     for (const key of allowed) {
       if (req.body[key] !== undefined) {
         // Un campo que no cambia ('' y null cuentan igual) no se valida ni se reescribe.
         if (key in current && (req.body[key] ?? '') === ((current as Record<string, unknown>)[key] ?? '')) continue;
         // QR de cobro: solo un archivo subido por el propio usuario (POST /api/payout-account/qr-image); nunca un enlace.
+        // Quitar el QR es instantáneo (no hay contenido nuevo que vetar); ponerlo/cambiarlo queda pendiente de aprobación.
         if (key === 'paymentQrUrl') {
-          (data as any)[key] = req.body[key] ? assertOwnPaymentQr(req.body[key], userId) : null;
+          if (!req.body[key]) {
+            (data as any).paymentQrUrl = null;
+            (data as any).pendingPaymentQrUrl = null;
+            (data as any).pendingPaymentQrText = null;
+            (data as any).pendingPaymentQrRequestedAt = null;
+          } else {
+            pendingQrUrl = assertOwnPaymentQr(req.body[key], userId);
+          }
           continue;
         }
         // Imágenes de la tienda: solo archivos subidos a la plataforma, nunca enlaces externos.
@@ -643,16 +653,37 @@ export async function updateSellerProfile(req: AuthRequest, res: Response, next:
       data.storeLocationChangedAt = new Date();
     }
 
+    if (pendingQrUrl) {
+      (data as any).pendingPaymentQrUrl = pendingQrUrl;
+      (data as any).pendingPaymentQrText = await rereadPaymentQrText(pendingQrUrl);
+      (data as any).pendingPaymentQrRequestedAt = new Date();
+    }
+
     const user = await prisma.user.update({ where: { id: userId }, data });
-    if (data.paymentQrUrl !== undefined) {
-      // Sin aprobación previa en esta versión: se avisa al dueño de inmediato para que detecte un cambio que no hizo.
-      logger.info('QR de cobro actualizado', { userId, hasQr: !!data.paymentQrUrl });
+    if (data.paymentQrUrl === null) {
+      // Quitar el QR es instantáneo: se avisa al dueño por si no fue él.
+      logger.info('QR de cobro eliminado', { userId });
       try {
         await createNotification({
           userId,
           type: 'SYSTEM',
-          title: data.paymentQrUrl ? 'QR de cobro actualizado' : 'QR de cobro eliminado',
-          message: 'Se cambió el QR de cobro de tu tienda. Si no fuiste tú, cambia tu contraseña y revisa tus datos de pago.',
+          title: 'QR de cobro eliminado',
+          message: 'Se quitó el QR de cobro de tu tienda. Si no fuiste tú, cambia tu contraseña y revisa tus datos de pago.',
+          refType: 'seller',
+          refId: userId,
+        });
+      } catch {
+        /* el aviso no debe impedir guardar */
+      }
+    } else if (pendingQrUrl) {
+      // Un QR nuevo queda pendiente hasta que un admin lo revise (ver aprobarPaymentQr/rechazarPaymentQr).
+      logger.info('QR de cobro enviado a aprobación', { userId });
+      try {
+        await createNotification({
+          userId,
+          type: 'SYSTEM',
+          title: 'QR de cobro enviado a revisión',
+          message: 'Tu nuevo QR de cobro quedó pendiente de aprobación. Mientras tanto, los compradores siguen viendo el QR anterior (si tenías uno).',
           refType: 'seller',
           refId: userId,
         });
