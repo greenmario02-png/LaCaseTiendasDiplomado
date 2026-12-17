@@ -33,4 +33,15 @@ if (env.NODE_ENV === 'production') {
   if (env.JWT_SECRET.startsWith('dev-') || env.JWT_REFRESH_SECRET.startsWith('dev-')) {
     throw new Error('En producción debes definir JWT_SECRET y JWT_REFRESH_SECRET seguros');
   }
+  // Sin almacenamiento remoto (Supabase Storage), las imágenes subidas (QR de cobro, logo/portada
+  // de tienda, fotos de producto) caen a disco local — en Render (y la mayoría de hosting) ese
+  // disco es efímero: se borra en cada redeploy/restart. Sin avisar, eso se ve como "el QR era
+  // válido pero dejó de cargar" o "no pude cambiar el logo". Mejor fallar al arrancar.
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error(
+      'En producción debes configurar SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (almacenamiento remoto). ' +
+        'Sin ellas, las imágenes subidas (QR de cobro, logo/portada de tienda, fotos de producto) se guardan ' +
+        'en disco local, que se borra en cada redeploy y provoca errores de "imagen no encontrada" más tarde.'
+    );
+  }
 }
