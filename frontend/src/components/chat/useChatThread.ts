@@ -22,6 +22,11 @@ interface Options {
 export function useChatThread({ activeId, myId, onListChange }: Options) {
   const [conv, setConv] = useState<Omit<ConversationPage, 'messages'> | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Antes de que termine la primera carga de una conversacion, `messages` esta vacio aunque la
+  // conversacion ya tenga historial: sin este flag, los "abridores" (frases para iniciar charla,
+  // que solo deben verse con 0 mensajes) alcanzan a parpadear o quedarse en conversaciones con
+  // mensajes previos mientras se espera la respuesta de `loadFirst`.
+  const [loaded, setLoaded] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [presence, setPresence] = useState<Presence | null>(null);
@@ -46,6 +51,7 @@ export function useChatThread({ activeId, myId, onListChange }: Options) {
     setShownId(activeId);
     setConv(null);
     setMessages([]);
+    setLoaded(false);
     setHasMore(false);
     setPresence(null);
     setOtherTyping(false);
@@ -68,8 +74,10 @@ export function useChatThread({ activeId, myId, onListChange }: Options) {
       setConv(rest);
       setMessages((prev) => mergeMessages(prev.filter((m) => m.conversationId === id), msgs));
       setHasMore(page.hasMore);
+      setLoaded(true);
       listChange.current();
     } catch (e) {
+      if (activeRef.current === id) setLoaded(true);
       toast.error(getErrorMessage(e));
     }
   }, []);
@@ -271,6 +279,7 @@ export function useChatThread({ activeId, myId, onListChange }: Options) {
     conv,
     setConv,
     messages,
+    loaded,
     hasMore,
     loadingMore,
     presence,

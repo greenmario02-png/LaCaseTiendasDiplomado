@@ -103,6 +103,18 @@ describe('Chat: icebreakers y sugerencias por rol (comprador vs vendedor)', () =
     expect(res.status).toBe(404);
   });
 
+  it('GET /api/chat/icebreakers?conversationId= — vacío en cuanto la conversación tiene un mensaje (ya no es "abrir charla")', async () => {
+    await request(app).post(`/api/chat/${conversationId}/messages`).set('Authorization', `Bearer ${buyerToken}`).send({ content: 'Hola, tienen stock?', clientId: 'test-icebreaker-gate' });
+    const res = await request(app)
+      .get('/api/chat/icebreakers')
+      .query({ conversationId })
+      .set('Authorization', `Bearer ${sellerToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.icebreakers).toEqual([]);
+    expect(res.body.data.noSaleReplies).toEqual([]);
+    expect(res.body.data.followUps).toEqual([]);
+  });
+
   it('GET /api/chat/icebreakers — requiere auth', async () => {
     const res = await request(app).get('/api/chat/icebreakers');
     expect(res.status).toBe(401);

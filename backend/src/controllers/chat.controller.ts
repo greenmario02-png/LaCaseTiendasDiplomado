@@ -128,6 +128,12 @@ export async function getChatIcebreakers(req: AuthRequest, res: Response, next: 
       if (!conversation) throw ApiError.notFound('Conversación no encontrada');
       if (!isParticipant(userId, conversation)) throw ApiError.forbidden('No participas en esta conversación');
 
+      // Defensa extra: son frases para ABRIR charla. Si la conversación ya tiene al menos un
+      // mensaje, nunca se devuelven, pase lo que pase en el cliente (evita que un bug de UI las
+      // deje visibles en una conversación que ya es mutua).
+      const hasMessages = await prisma.message.findFirst({ where: { conversationId }, select: { id: true } });
+      if (hasMessages) return ok(res, { region: null, icebreakers: [], noSaleReplies: [], followUps: [] });
+
       const isBuyer = conversation.buyerId === userId;
       const otherCity = isBuyer
         ? conversation.seller.locationCity ?? conversation.seller.locationState

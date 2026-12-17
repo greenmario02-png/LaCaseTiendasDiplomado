@@ -493,12 +493,12 @@ export default function ChatPage() {
                 </Button>
               </Box>
             )}
-            {thread.messages.length === 0 && (
+            {thread.loaded && thread.messages.length === 0 && (
               <Typography color={tokens.onSurfaceVariant} sx={{ textAlign: 'center', mt: 4 }}>
                 {t('chat.noMessagesYet')}
               </Typography>
             )}
-            {thread.messages.length === 0 && otherIsSeller && icebreakers.length > 0 && active.canSend && (
+            {thread.loaded && thread.messages.length === 0 && otherIsSeller && icebreakers.length > 0 && active.canSend && (
               <Box sx={{ mt: 2, mb: 1 }}>
                 <Typography variant="caption" color={tokens.onSurfaceVariant} sx={{ display: 'block', mb: 0.5 }}>
                   {t('chat.icebreakersHint')}

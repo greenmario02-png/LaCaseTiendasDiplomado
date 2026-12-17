@@ -517,7 +517,7 @@ export default function ChatThreadScreen({ route, navigation }: any) {
         </Pressable>
       )}
 
-      {messages.length === 0 && icebreakers.length > 0 && conv?.canSend && (
+      {!loading && messages.length === 0 && icebreakers.length > 0 && conv?.canSend && (
         <View style={styles.suggestBox}>
           <Text style={styles.suggestTitle}>{c('startSuggestions')}</Text>
           <View style={styles.suggestRow}>
